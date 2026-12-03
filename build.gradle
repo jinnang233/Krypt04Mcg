@@ -39,6 +39,15 @@ loom {
     }
 }
 
+def bouncyCastleArtifacts = ['bcprov', 'bcutil', 'bcpg', 'bcmls']
+
+configurations {
+    bouncyCastleEmbedded {
+        canBeConsumed = false
+        transitive = false
+    }
+}
+
 /**
  * Declares external libraries and test dependencies; cryptographic behavior belongs to runtime code.
  */
@@ -50,10 +59,11 @@ dependencies {
     compileOnly "me.shedaniel.cloth:cloth-config-fabric:${project.cloth_config_version}"
     compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 
-    ['bcprov', 'bcutil', 'bcpg', 'bcmls'].each { library ->
+    bouncyCastleArtifacts.each { library ->
         def artifact = "org.bouncycastle:${library}-jdk18on:${bouncycastle_version}"
-        implementation artifact
-        include artifact
+        compileOnly artifact
+        bouncyCastleEmbedded artifact
+        testImplementation artifact
     }
 
     testImplementation platform("org.junit:junit-bom:${project.junit_version}")
@@ -66,6 +76,11 @@ dependencies {
  * Expands build metadata in resources without changing runtime protocol settings.
  */
 processResources {
+    // Preserve each signed upstream JAR and keep it out of Loom's Jar-in-Jar processing.
+    from(configurations.bouncyCastleEmbedded) {
+        into('META-INF/krypt04mcg-libs')
+        rename { name -> name.replace("-jdk18on-${bouncycastle_version}.jar", '.jar') }
+    }
     inputs.property "version", project.version
     filesMatching("fabric.mod.json") {
         expand "version": project.version

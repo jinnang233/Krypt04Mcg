@@ -14,6 +14,10 @@ Both builds use Bouncy Castle 1.87. OpenPGP uses RFC 9980 v6 composite certifica
 
 MLS uses bcmls's draft private-use suite `0xF009` (X-Wing, ChaCha20-Poly1305, HKDF-SHA-384 and ML-DSA-44). The leaf advertises that suite using the bcmls codec. Recreate groups and enrollment files from the previous alpha. The crypto review tightened OpenPGP input to v6 hybrid recipient packets and AES-256-OCB. MLS uses 48-byte commit leaf secrets, locally issued seven-day KeyPackages, and checks the group ID before handing private messages to bcmls. Shared verification covers 37 JUnit tests, including BC lightweight/JCA backend exchange, rejection of mixed recipients and AES-128, classical Welcome rejection, isolation between groups at the same epoch, and MLS add/remove/rejoin and eight-member enrollment. Independent cross-implementation hybrid testing and actual Minecraft transport remain pending.
 
+## Fabric library packaging
+
+Fabric embeds the four BC artifacts byte-for-byte as resources and adds the extracted JARs to the class path at prelaunch. This restores the loading path introduced by `50de357` and keeps those signed JARs outside Loom Jar-in-Jar processing. Gradle unit tests use the ordinary test class path. NeoForge continues to use its own JarJar mechanism.
+
 ## Pending
 
 Both Gradle builds were attempted. Fabric stops before compilation while resolving Fabric Loom 1.19.2. NeoForge stops at `createMinecraftArtifacts` resolving `neoform-runtime:2.0.31`. The cloud proxy returned HTTP 403 for the relevant dependency hosts. Loader compilation, dependency embedding, the NeoForge-specific Cloth Config test, Windows storage and real cross-loader Minecraft traffic are unverified. The environment onboarding draft already includes the necessary additional domains. No production-readiness or audit claim is made.

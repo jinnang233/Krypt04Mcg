@@ -14,6 +14,9 @@
   "license": "Unlicense",
   "environment": "client",
   "entrypoints": {
+    "preLaunch": [
+      "dev.krypt04mcg.prelaunch.BouncyCastleClasspathBootstrap"
+    ],
     "client": [
       "dev.krypt04mcg.Krypt04McgMod"
     ],
