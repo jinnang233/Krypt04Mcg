@@ -66,20 +66,22 @@ public final class Krypt04McgMod {
         NeoForge.EVENT_BUS.addListener((ClientChatReceivedEvent.Player event) -> {
             var client = Minecraft.getInstance();
             var connection = client.getConnection();
-            if (chat == null || connection == null || java.util.Objects.equals(event.getSender(), client.getUser().getProfileId())) return;
+            if (chat == null || connection == null) return;
+            var localPlayer = client.getUser().getName();
             var sender = connection.getPlayerInfo(event.getSender());
-            if (sender != null) {
-                var message = event.getPlayerChatMessage();
-                chat.transport().receivePlayerChat(sender.getProfile().name(),
-                        message == null ? null : message.signedContent(), event.getMessage().getString());
-            } else {
-                chat.transport().receiveDisplayedChat(event.getMessage().getString(), client.getUser().getName());
-            }
+            String senderName = java.util.Objects.equals(event.getSender(), client.getUser().getProfileId())
+                    ? localPlayer : sender == null ? null : sender.getProfile().name();
+            var message = event.getPlayerChatMessage();
+            boolean fragment = senderName == null
+                    ? chat.transport().receiveDisplayedChat(event.getMessage().getString(), localPlayer)
+                    : chat.transport().receivePlayerChat(senderName, message == null ? null : message.signedContent(),
+                            event.getMessage().getString(), localPlayer);
+            if (fragment) event.setCanceled(true);
         });
         NeoForge.EVENT_BUS.addListener((ClientChatReceivedEvent.System event) -> {
-            if (chat != null && !event.isOverlay()) {
-                chat.transport().receiveDisplayedChat(event.getMessage().getString(),
-                        Minecraft.getInstance().getUser().getName());
+            if (chat != null && !event.isOverlay() && chat.transport().receiveDisplayedChat(
+                    event.getMessage().getString(), Minecraft.getInstance().getUser().getName())) {
+                event.setCanceled(true);
             }
         });
     }

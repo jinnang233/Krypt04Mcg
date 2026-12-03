@@ -70,11 +70,12 @@ public final class ChatTransport {
     }
 
     public void receive(String sender, String line) {
-        receivePlayerChat(sender, line, null);
+        receivePlayerChat(sender, line, null, null);
     }
 
-    public void receivePlayerChat(String sender, String body, String displayed) {
-        if (sender == null || !sender.matches("[A-Za-z0-9_]{1,16}")) return;
+    /** Returns true when the client should suppress this transport fragment from chat. */
+    public boolean receivePlayerChat(String sender, String body, String displayed, String localPlayer) {
+        if (sender == null || !sender.matches("[A-Za-z0-9_]{1,16}")) return false;
         var fragment = fragments.parse(body);
         if (fragment == null && displayed != null && displayed.length() <= ChatTransferLimits.MAX_CHAT_MESSAGE_LENGTH + 19) {
             var match = DISPLAY_CHAT.matcher(displayed);
@@ -83,7 +84,12 @@ public final class ChatTransport {
             }
             if (fragment == null) fragment = fragments.parse(displayed);
         }
-        if (fragment == null) return;
+        if (fragment == null) return false;
+        if (!sender.equalsIgnoreCase(localPlayer)) accept(sender, fragment);
+        return true;
+    }
+
+    private void accept(String sender, dev.krypt04mcg.model.Fragment fragment) {
         byte[] packet = incoming.accept(sender.toLowerCase(java.util.Locale.ROOT), fragment);
         if (packet == null || packet.length <= NONCE + TAG + HEADER) return;
         try {
@@ -100,12 +106,12 @@ public final class ChatTransport {
         }
     }
 
-    public void receiveDisplayedChat(String displayed, String localPlayer) {
-        if (displayed == null || displayed.length() > ChatTransferLimits.MAX_CHAT_MESSAGE_LENGTH + 19) return;
+    public boolean receiveDisplayedChat(String displayed, String localPlayer) {
+        if (displayed == null || displayed.length() > ChatTransferLimits.MAX_CHAT_MESSAGE_LENGTH + 19) return false;
         var match = DISPLAY_CHAT.matcher(displayed);
-        if (!match.matches()) return;
+        if (!match.matches()) return false;
         String sender = displaySender(match);
-        if (!sender.equalsIgnoreCase(localPlayer)) receive(sender, match.group(3));
+        return receivePlayerChat(sender, match.group(3), null, localPlayer);
     }
 
     private static String displaySender(java.util.regex.Matcher match) {

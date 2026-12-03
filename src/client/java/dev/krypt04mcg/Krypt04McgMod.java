@@ -45,21 +45,18 @@ public final class Krypt04McgMod implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> joined(client));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> disconnect());
-        ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, timestamp) -> {
-            var user = Minecraft.getInstance().getUser();
-            if (chat == null) return;
+        ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, timestamp) -> {
+            if (chat == null) return true;
+            var localPlayer = Minecraft.getInstance().getUser().getName();
             if (sender == null) {
-                chat.transport().receiveDisplayedChat(message.getString(), user.getName());
-            } else if (!sender.name().equalsIgnoreCase(user.getName())) {
-                chat.transport().receivePlayerChat(sender.name(), signed == null ? null : signed.signedContent(),
-                        message.getString());
+                return !chat.transport().receiveDisplayedChat(message.getString(), localPlayer);
             }
+            return !chat.transport().receivePlayerChat(sender.name(), signed == null ? null : signed.signedContent(),
+                    message.getString(), localPlayer);
         });
-        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            if (chat != null && !overlay) {
-                chat.transport().receiveDisplayedChat(message.getString(), Minecraft.getInstance().getUser().getName());
-            }
-        });
+        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) ->
+                chat == null || overlay || !chat.transport().receiveDisplayedChat(
+                        message.getString(), Minecraft.getInstance().getUser().getName()));
         HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
                 net.minecraft.resources.Identifier.fromNamespaceAndPath(MOD_ID, "transfer_progress"),
                 (graphics, delta) -> {
