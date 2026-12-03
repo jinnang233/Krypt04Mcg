@@ -22,6 +22,8 @@ import org.bouncycastle.mls.protocol.Group;
 import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
@@ -30,6 +32,7 @@ import java.util.Map;
 /** One live MLS group. The operator confirms enrollment and commits outside Minecraft. */
 public final class MlsChat {
     private static final MlsCipherSuite SUITE = MlsCipherSuite.BCMLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44;
+    private static final Duration ENROLLMENT_LIFETIME = Duration.ofDays(7);
     private static final int MAX_LEAVES = 8;
     public static final int MAX_CONTROL_BYTES = 96 * 1024;
     private final SecureRandom random = new SecureRandom();
@@ -40,7 +43,7 @@ public final class MlsChat {
         requireInactive();
         Identity local = identity();
         group = new Group(random.generateSeed(32), SUITE, local.encryption(), local.signing(), local.leaf(), List.of());
-        pending = null;
+        discardPending();
     }
 
     public byte[] keyPackage() throws Exception {
@@ -50,6 +53,7 @@ public final class MlsChat {
         var keyPackage = new KeyPackage(SUITE, SUITE.getHPKE().serializePublicKey(init.getPublic()),
                 local.leaf(), List.of(), local.signing());
         byte[] bytes = MLSOutputStream.encode(MLSMessage.keyPackage(keyPackage));
+        discardPending();
         pending = new Pending(SUITE.getHPKE().serializePrivateKey(init.getPrivate()), local, keyPackage);
         return bytes;
     }
@@ -57,6 +61,10 @@ public final class MlsChat {
     public void join(byte[] welcome, String expectedHash) throws Exception {
         requireInactive();
         if (pending == null) throw new IllegalStateException("Generate a KeyPackage first");
+        if (!pending.keyPackage().getLeafNode().verifyLifetime()) {
+            discardPending();
+            throw new IOException("Expired MLS KeyPackage; generate a new one");
+        }
         var message = approved(welcome, expectedHash, WireFormat.mls_welcome);
         if (message.welcome.getSuite().getSuiteID() != SUITE.getSuiteID()) {
             throw new IOException("Unsupported MLS cipher suite");
@@ -66,8 +74,7 @@ public final class MlsChat {
                 pending.keyPackage(), message.welcome, null, Map.of(), Map.of());
         checkSize(joined);
         group = joined;
-        Arrays.fill(pending.initKey(), (byte) 0);
-        pending = null;
+        discardPending();
     }
 
     public Change add(byte[] keyPackage, String expectedHash) throws Exception {
@@ -91,7 +98,7 @@ public final class MlsChat {
 
     private Change commit(Proposal proposal) throws Exception {
         Group current = requireGroup();
-        var next = current.commit(new Secret(random.generateSeed(32)),
+        var next = current.commit(new Secret(random.generateSeed(SUITE.getKDF().getHashLength())),
                 new Group.CommitOptions(List.of(proposal), true, true, new Group.LeafNodeOptions()),
                 new Group.MessageOptions(true, new byte[0], 0),
                 new Group.CommitParameters(Group.NORMAL_COMMIT_PARAMS));
@@ -133,8 +140,8 @@ public final class MlsChat {
 
     public String decrypt(byte[] ciphertext) throws Exception {
         if (group == null) return null;
-        var message = decode(ciphertext);
-        if (message.wireFormat != WireFormat.mls_private_message || message.getContentType() != ContentType.APPLICATION
+        var message = decode(ciphertext, WireFormat.mls_private_message);
+        if (message.getContentType() != ContentType.APPLICATION
                 || message.getEpoch() != group.getEpoch()) return null;
         return OpenPgp.decodeText(group.unprotect(message)[1]);
     }
@@ -158,6 +165,10 @@ public final class MlsChat {
 
     public void clear() {
         group = null;
+        discardPending();
+    }
+
+    private void discardPending() {
         if (pending != null) Arrays.fill(pending.initKey(), (byte) 0);
         pending = null;
     }
@@ -168,8 +179,17 @@ public final class MlsChat {
         byte[] publicKey = SUITE.serializeSignaturePublicKey(signing.getPublic());
         var encryption = SUITE.getHPKE().generatePrivateKey();
         var leaf = new LeafNode(SUITE, SUITE.getHPKE().serializePublicKey(encryption.getPublic()), publicKey,
-                Credential.forBasic(publicKey), capabilities(), new LifeTime(), List.of(), secret);
+                Credential.forBasic(publicKey), capabilities(), enrollmentLifetime(), List.of(), secret);
         return new Identity(encryption, secret, leaf);
+    }
+
+    private static LifeTime enrollmentLifetime() throws IOException {
+        // bcmls 1.87's default LifeTime has no expiry. Use its two uint64 codec fields.
+        var start = Instant.now();
+        var stream = new MLSOutputStream();
+        stream.write(start.getEpochSecond());
+        stream.write(start.plus(ENROLLMENT_LIFETIME).getEpochSecond());
+        return new LifeTime(new MLSInputStream(stream.toByteArray()));
     }
 
     private static Capabilities capabilities() throws IOException {
@@ -201,18 +221,29 @@ public final class MlsChat {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
     }
 
-    private static MLSMessage approved(byte[] bytes, String hash, WireFormat format) throws Exception {
+    private MLSMessage approved(byte[] bytes, String hash, WireFormat format) throws Exception {
         if (bytes.length > MAX_CONTROL_BYTES || !hash(bytes).equalsIgnoreCase(hash)) {
             throw new IOException("MLS file size or verified SHA-256 does not match");
         }
-        var message = decode(bytes);
-        if (message.wireFormat != format) throw new IOException("Unexpected MLS file type");
-        return message;
+        return decode(bytes, format);
     }
 
-    private static MLSMessage decode(byte[] bytes) throws IOException {
+    private MLSMessage decode(byte[] bytes, WireFormat format) throws IOException {
+        // Check routing fields before asking bcmls to parse the body or touch a group's ratchet.
+        var header = new MLSInputStream(bytes);
+        if (ProtocolVersion.fromValue((short) header.read(short.class)) != ProtocolVersion.mls10
+                || WireFormat.fromValue((short) header.read(short.class)) != format) {
+            throw new IOException("Unexpected MLS version or wire format");
+        }
+        if (format == WireFormat.mls_private_message && !Arrays.equals(header.readOpaque(), requireGroup().getGroupID())) {
+            throw new IOException("Message belongs to a different MLS group");
+        }
+        if (format == WireFormat.mls_key_package
+                && ProtocolVersion.fromValue((short) header.read(short.class)) != ProtocolVersion.mls10) {
+            throw new IOException("Unsupported MLS KeyPackage version");
+        }
         var message = (MLSMessage) MLSInputStream.decode(bytes, MLSMessage.class);
-        if (message.version != ProtocolVersion.mls10 || !Arrays.equals(bytes, MLSOutputStream.encode(message))) {
+        if (!Arrays.equals(bytes, MLSOutputStream.encode(message))) {
             throw new IOException("Invalid MLS message encoding");
         }
         return message;

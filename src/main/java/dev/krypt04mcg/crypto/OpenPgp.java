@@ -3,15 +3,20 @@ package dev.krypt04mcg.crypto;
 import dev.krypt04mcg.util.SecureFiles;
 import dev.krypt04mcg.util.SensitiveFileStore;
 import org.bouncycastle.bcpg.AEADAlgorithmTags;
+import org.bouncycastle.bcpg.BCPGInputStream;
 import org.bouncycastle.bcpg.CompressionAlgorithmTags;
+import org.bouncycastle.bcpg.PacketTags;
 import org.bouncycastle.bcpg.PublicKeyAlgorithmTags;
+import org.bouncycastle.bcpg.PublicKeyEncSessionPacket;
+import org.bouncycastle.bcpg.SymmetricEncIntegrityPacket;
 import org.bouncycastle.bcpg.SymmetricKeyAlgorithmTags;
+import org.bouncycastle.openpgp.PGPException;
 import org.bouncycastle.openpgp.api.MessageEncryptionMechanism;
 import org.bouncycastle.openpgp.api.OpenPGPCertificate;
 import org.bouncycastle.openpgp.api.OpenPGPEncryptionNegotiator;
-import org.bouncycastle.openpgp.api.OpenPGPMessageGenerator;
-import org.bouncycastle.openpgp.api.EncryptedDataPacketType;
 import org.bouncycastle.openpgp.api.OpenPGPKey;
+import org.bouncycastle.openpgp.api.OpenPGPMessageGenerator;
+import org.bouncycastle.openpgp.api.OpenPGPMessageInputStream;
 import org.bouncycastle.openpgp.api.SignatureParameters;
 import org.bouncycastle.openpgp.api.bc.BcOpenPGPApi;
 
@@ -37,6 +42,8 @@ import java.util.Locale;
 public final class OpenPgp {
     private static final int SIGNING = PublicKeyAlgorithmTags.MLDSA65_Ed25519;
     private static final int ENCRYPTION = PublicKeyAlgorithmTags.MLKEM768_X25519;
+    private static final MessageEncryptionMechanism DATA_ENCRYPTION =
+            MessageEncryptionMechanism.aead(SymmetricKeyAlgorithmTags.AES_256, AEADAlgorithmTags.OCB);
     public static final int MAX_TEXT_BYTES = 4096;
     private static final int MAX_CERTIFICATE_BYTES = 64 * 1024;
     private static final int REPLAY_ENTRIES = 512;
@@ -98,7 +105,7 @@ public final class OpenPgp {
                 .setPublicKeyBasedEncryptionNegotiator(new OpenPGPEncryptionNegotiator() {
                     @Override
                     public MessageEncryptionMechanism negotiateEncryption(OpenPGPMessageGenerator configuration) {
-                        return MessageEncryptionMechanism.aead(SymmetricKeyAlgorithmTags.AES_256, AEADAlgorithmTags.OCB);
+                        return DATA_ENCRYPTION;
                     }
                 })
                 .setEncryptionKeySelector((cert, policy) -> cert.getEncryptionKeys().stream()
@@ -121,32 +128,40 @@ public final class OpenPgp {
         Path contact = contactPath(sender);
         if (!Files.isRegularFile(contact, LinkOption.NOFOLLOW_LINKS)) return null;
         var key = localKey(false);
-        if (key == null) return null;
+        if (key == null || !hasHybridEnvelope(ciphertext)) return null;
 
         var certificate = readCertificate(contact);
         var now = clock.instant();
-        var input = pgp.decryptAndOrVerifyMessage()
+        var processor = pgp.decryptAndOrVerifyMessage()
                 .addDecryptionKey(key)
                 .addVerificationCertificate(certificate)
                 .verifyNotBefore(Date.from(now.minus(SIGNATURE_AGE)))
-                .verifyNotAfter(Date.from(now))
-                .process(new ByteArrayInputStream(ciphertext));
+                .verifyNotAfter(Date.from(now));
+        OpenPGPMessageInputStream input;
+        try {
+            input = processor.process(new ByteArrayInputStream(ciphertext));
+        } catch (AssertionError error) {
+            // bcpg 1.87 wraps its packet nesting limit exception in an AssertionError.
+            if (error.getCause() instanceof PGPException limit) throw limit;
+            throw error;
+        }
         byte[] message = input.readNBytes(MAX_TEXT_BYTES + 1);
         if (message.length > MAX_TEXT_BYTES) return null;
         input.close(); // Finalize integrity and signature checks before releasing plaintext.
         var result = input.getResult();
         if (result.getDecryptionKey() == null || result.getDecryptionKey().getVersion() != 6
                 || result.getDecryptionKey().getAlgorithm() != ENCRYPTION
-                || result.getEncryptionMethod().getMode() != EncryptedDataPacketType.SEIPDv2) return null;
+                || !DATA_ENCRYPTION.equals(result.getEncryptionMethod())) return null;
         byte[] recipient = key.getFingerprint();
         for (var signature : result.getSignatures()) {
             if (!signature.isTestedCorrect() || signature.getIssuer().getVersion() != 6
-                    || signature.getSignature().getKeyAlgorithm() != SIGNING || !Arrays.equals(certificate.getFingerprint(),
-                    signature.getIssuerCertificate().getFingerprint())
+                    || signature.getIssuer().getAlgorithm() != SIGNING || signature.getSignature().getVersion() != 6
+                    || signature.getSignature().getKeyAlgorithm() != SIGNING
+                    || !Arrays.equals(certificate.getFingerprint(), signature.getIssuerCertificate().getFingerprint())
                     || !signature.isValidAt(Date.from(now))) continue;
             var hashed = signature.getSignature().getHashedSubPackets();
             if (hashed != null && Arrays.stream(hashed.getIntendedRecipientFingerprints())
-                    .anyMatch(binding -> Arrays.equals(binding.getFingerprint(), recipient))) {
+                    .anyMatch(binding -> binding.getKeyVersion() == 6 && Arrays.equals(binding.getFingerprint(), recipient))) {
                 String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                         .digest(signature.getSignature().getSignature()));
                 if (seen.containsKey(digest)) return null;
@@ -157,6 +172,23 @@ public final class OpenPgp {
             }
         }
         return null;
+    }
+
+    // The high-level decryption result identifies only the recipient key used locally.
+    // A second, classical or passphrase recipient would expose the same session key.
+    private static boolean hasHybridEnvelope(byte[] ciphertext) throws IOException {
+        var packets = BCPGInputStream.wrap(new ByteArrayInputStream(ciphertext));
+        if (packets.nextPacketTag() != PacketTags.PUBLIC_KEY_ENC_SESSION) return false;
+        do {
+            var recipient = (PublicKeyEncSessionPacket) packets.readPacket();
+            if (recipient.getVersion() != PublicKeyEncSessionPacket.VERSION_6
+                    || recipient.getAlgorithm() != ENCRYPTION) return false;
+        } while (packets.nextPacketTag() == PacketTags.PUBLIC_KEY_ENC_SESSION);
+        if (packets.nextPacketTag() != PacketTags.SYM_ENC_INTEGRITY_PRO) return false;
+        var data = (SymmetricEncIntegrityPacket) packets.readPacket();
+        return data.getVersion() == SymmetricEncIntegrityPacket.VERSION_2
+                && data.getCipherAlgorithm() == DATA_ENCRYPTION.getSymmetricKeyAlgorithm()
+                && data.getAeadAlgorithm() == DATA_ENCRYPTION.getAeadAlgorithm();
     }
 
     private OpenPGPKey localKey(boolean create) throws Exception {

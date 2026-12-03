@@ -1,7 +1,14 @@
 package dev.krypt04mcg.crypto;
 
 import org.bouncycastle.openpgp.api.bc.BcOpenPGPApi;
+import org.bouncycastle.bcpg.AEADAlgorithmTags;
 import org.bouncycastle.bcpg.PublicKeyAlgorithmTags;
+import org.bouncycastle.bcpg.SymmetricKeyAlgorithmTags;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import org.bouncycastle.openpgp.api.MessageEncryptionMechanism;
+import org.bouncycastle.openpgp.api.OpenPGPEncryptionNegotiator;
+import org.bouncycastle.openpgp.api.OpenPGPMessageGenerator;
+import org.bouncycastle.openpgp.api.jcajce.JcaOpenPGPApi;
 import org.bouncycastle.openpgp.api.SignatureParameters;
 import dev.krypt04mcg.util.SensitiveFileStore;
 import org.junit.jupiter.api.Test;
@@ -32,6 +39,57 @@ class OpenPgpTest {
         assertThrows(java.io.IOException.class, () -> local.importContact("Bob", fingerprint));
         assertNotEquals(fingerprint, local.exportKey().toLowerCase(java.util.Locale.ROOT));
         assertEquals(oldArmor, new SensitiveFileStore(account).readString(account.resolve("secret.asc")));
+    }
+
+    @Test
+    void enforcesTheWireProfileForMessagesFromTheJcaBackend() throws Exception {
+        var bob = new OpenPgp(root, "Bob");
+        bob.exportKey();
+        var jca = new JcaOpenPGPApi(new BouncyCastleProvider());
+        var bobCert = jca.readKeyOrCertificate().parseCertificate(Files.readAllBytes(root.resolve("public.asc")));
+        var alice = jca.generateKey(6).mlDsa65Ed25519MlKem768X25519Key("Alice").build();
+        Files.writeString(root.resolve("contact.asc"), alice.toCertificate().toAsciiArmoredString());
+        bob.importContact("Alice", java.util.HexFormat.of().formatHex(alice.getFingerprint()));
+        byte[] fromMod = bob.encrypt("Alice", "from the mod");
+        var received = jca.decryptAndOrVerifyMessage().addDecryptionKey(alice).addVerificationCertificate(bobCert)
+                .setExceptionCallback(error -> { throw new AssertionError(error); })
+                .process(new java.io.ByteArrayInputStream(fromMod));
+        byte[] plaintext = received.readAllBytes();
+        received.close();
+        var result = received.getResult();
+        assertEquals("from the mod", new String(plaintext, java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals(MessageEncryptionMechanism.aead(SymmetricKeyAlgorithmTags.AES_256, AEADAlgorithmTags.OCB),
+                result.getEncryptionMethod());
+        assertEquals(PublicKeyAlgorithmTags.MLKEM768_X25519, result.getDecryptionKey().getAlgorithm());
+        var signature = result.getSignatures().getFirst();
+        assertTrue(signature.isValidAt(new java.util.Date()));
+        assertEquals(PublicKeyAlgorithmTags.MLDSA65_Ed25519, signature.getIssuer().getAlgorithm());
+
+        var classical = jca.generateKey(6).classicKey("Additional recipient").build().toCertificate();
+
+        for (boolean mixed : new boolean[]{false, true}) {
+            for (int cipher : new int[]{SymmetricKeyAlgorithmTags.AES_256, SymmetricKeyAlgorithmTags.AES_128}) {
+                var generator = jca.signAndOrEncryptMessage().setArmored(false)
+                        .setPublicKeyBasedEncryptionNegotiator(new OpenPGPEncryptionNegotiator() {
+                            @Override
+                            public MessageEncryptionMechanism negotiateEncryption(OpenPGPMessageGenerator configuration) {
+                                return MessageEncryptionMechanism.aead(cipher, AEADAlgorithmTags.OCB);
+                            }
+                        })
+                        .addEncryptionCertificate(bobCert)
+                        .addSigningKey(alice, SignatureParameters.Callback.Util.modifyHashedSubpackets(packets -> {
+                            packets.addIntendedRecipientFingerprint(false, bobCert.getPGPPublicKeyRing().getPublicKey());
+                            return packets;
+                        }));
+                if (mixed) generator.addEncryptionCertificate(classical);
+                var output = new ByteArrayOutputStream();
+                try (var stream = generator.open(output)) {
+                    stream.write("from JCA".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+                String expected = !mixed && cipher == SymmetricKeyAlgorithmTags.AES_256 ? "from JCA" : null;
+                assertEquals(expected, bob.decrypt("Alice", output.toByteArray()));
+            }
+        }
     }
 
     @Test

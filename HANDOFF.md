@@ -1,6 +1,6 @@
 # v2 handoff
 
-Work is on local branch `v2`, based on remote `v2` at `c23da89511e9f43c1079a4dc10181df893374ba1`. The task asks for a local commit. Other repositories are outside this change.
+Work is on branch `v2`. Commit completed changes and push them to `origin/v2` as requested. Other repositories are outside this change.
 
 ## Scope and decisions
 
@@ -12,7 +12,7 @@ Version `1.0.0-alpha` removes custom KEM packets, handshake and session state, a
 
 Both builds use Bouncy Castle 1.87. OpenPGP uses RFC 9980 v6 composite certificates, ML-KEM-768 + X25519, ML-DSA-65 + Ed25519, and AES-256-OCB for outgoing data. The previous alpha's classical local secret is left at its original path. Re-export the new certificate and repin contacts.
 
-MLS uses bcmls's draft private-use suite `0xF009` (X-Wing, ChaCha20-Poly1305, HKDF-SHA-384 and ML-DSA-44). The leaf advertises that suite using the bcmls codec. Recreate groups and enrollment files from the previous alpha. Shared verification covered 34 JUnit tests, including rejection of classical OpenPGP contacts, hybrid message round trips, and MLS add/remove/rejoin and eight-member enrollment. Independent cross-implementation hybrid testing and actual Minecraft transport remain pending.
+MLS uses bcmls's draft private-use suite `0xF009` (X-Wing, ChaCha20-Poly1305, HKDF-SHA-384 and ML-DSA-44). The leaf advertises that suite using the bcmls codec. Recreate groups and enrollment files from the previous alpha. The crypto review tightened OpenPGP input to v6 hybrid recipient packets and AES-256-OCB. MLS uses 48-byte commit leaf secrets, locally issued seven-day KeyPackages, and checks the group ID before handing private messages to bcmls. Shared verification covers 37 JUnit tests, including BC lightweight/JCA backend exchange, rejection of mixed recipients and AES-128, classical Welcome rejection, isolation between groups at the same epoch, and MLS add/remove/rejoin and eight-member enrollment. Independent cross-implementation hybrid testing and actual Minecraft transport remain pending.
 
 ## Pending
 
