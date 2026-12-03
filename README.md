@@ -6,7 +6,7 @@ This release has not been independently audited. The server and players can obse
 
 ## Direct chat
 
-OpenPGP uses RFC 9980 with v6 keys. The primary and signing keys use ML-DSA-65 + Ed25519, and the encryption subkey uses ML-KEM-768 + X25519. Direct chat requires AES-256-OCB in SEIPDv2, hybrid public-key encryption for every recipient in the envelope, and a valid hybrid signature. Upgrading from the earlier v2 build requires exporting a new certificate and exchanging verified fingerprints again. The previous `secret.asc` file stays in place.
+OpenPGP uses RFC 9980 with v6 keys. Selectable profiles pair a post-quantum or post-quantum hybrid signature (`ML-DSA-65 + Ed25519`, `ML-DSA-87 + Ed448`, or `SLH-DSA-SHAKE-128s`) with a post-quantum hybrid KEM (`ML-KEM-768 + X25519` or `ML-KEM-1024 + X448`), defaulting to `ML-DSA-65 + Ed25519` and `ML-KEM-768 + X25519`. Direct chat requires AES-256-OCB in SEIPDv2, the configured hybrid KEM for every recipient in the envelope, and a valid matching signature. Upgrading from the earlier v2 build or switching algorithms requires exporting a matching certificate and exchanging verified fingerprints again. The previous `secret.asc` and per-profile `secret-pq*.asc` files stay in place.
 
 1. Run `/k04m key export`. The mod creates or reads your OpenPGP key and prints the fingerprint and path to `public.asc`. The separate `secret-pq.asc` file is managed by the mod's protected local storage.
 2. Exchange `public.asc` files with your contact. Verify the full OpenPGP fingerprint through a trusted channel. Place the contact's public certificate in your account directory as `contact.asc`.
@@ -17,7 +17,7 @@ OpenPGP direct chat has no forward secrecy. Compromise of a long-term private ke
 
 ## Group chat
 
-Groups use Bouncy Castle 1.87's draft MLS suite `0xF009`: X-Wing (ML-KEM-768 + X25519), ChaCha20-Poly1305, HKDF-SHA-384 and ML-DSA-44. The suite ID is a private-use placeholder from Bouncy Castle. Interoperability requires matching suite IDs and draft behavior. Recreate groups from previous builds and generate new enrollment files.
+Groups use Bouncy Castle 1.87's draft post-quantum or post-quantum hybrid MLS suites where both KEM and signature resist quantum attacks: `0xF009` (default: X-Wing `ML-KEM-768 + X25519`, ChaCha20-Poly1305, HKDF-SHA-384 and `ML-DSA-44`), `0xF00A` (`ML-KEM-768`, AES-256-GCM, HKDF-SHA-384 and `ML-DSA-65`), or `0xF00B` (`ML-KEM-1024`, AES-256-GCM, HKDF-SHA-384 and `ML-DSA-87`). These suite IDs are private-use placeholders from Bouncy Castle. Interoperability requires every group member to configure the same suite ID. Recreate groups from previous builds and generate new enrollment files when changing suites.
 
 Each client can hold one live group with up to eight MLS leaves. Choose one operator to authorize membership changes, make one change at a time and have all remaining members apply it before resuming chat. Files and the full SHA-256 printed by each export must be exchanged over a trusted channel. The hash binds the user's approval to an exact file. A hash received from an untrusted source supplies no identity assurance.
 
@@ -31,7 +31,7 @@ Disconnecting, restarting or running `/k04m mls leave` clears MLS state. Since t
 
 ## Configuration and transport
 
-Optional Cloth Config exposes a v2 settings screen. Its obfuscation-key field accepts 64 hex digits for 32 bytes of key material. Use the same key on every participating client. Empty selects the published built-in key. Use an independently generated random key if you choose a custom key. The field is stored in local configuration, so handle that file accordingly.
+Optional Cloth Config exposes a v2 settings screen for selecting the post-quantum / post-quantum hybrid OpenPGP profile and MLS cipher suite, as well as transport and UI options. Its obfuscation-key field accepts 64 hex digits for 32 bytes of key material. Use the same key and algorithm settings on every participating client. Empty selects the published built-in key. Use an independently generated random key if you choose a custom key. The field is stored in local configuration, so handle that file accordingly.
 
 Messages are limited to 4,096 UTF-8 bytes for the built-in chat commands. The transport accepts up to 12 KiB including the outer envelope. It paces fragments to one every 1.05 seconds and caps outgoing work, first-fragment lifetime, and simultaneous reassemblies per sender and globally. Reassembly is source-bound. Plain chat remains visible and matching a fragment's shape is insufficient to invoke a Provider.
 

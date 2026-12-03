@@ -56,7 +56,10 @@ public final class ClothConfigBridge {
         AutoConfig.register(ClothKrypt04McgConfig.class, GsonConfigSerializer::new);
         AutoConfig.getConfigHolder(ClothKrypt04McgConfig.class).registerSaveListener((holder, config) -> {
             try {
-                config.toCoreConfig().transportKey();
+                var validated = config.toCoreConfig();
+                validated.openPgpAlgorithm();
+                validated.mlsAlgorithm();
+                validated.transportKey();
             } catch (IllegalArgumentException invalid) {
                 return InteractionResult.FAIL;
             }

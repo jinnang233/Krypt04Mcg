@@ -1,11 +1,16 @@
 package dev.krypt04mcg.config;
 
+import dev.krypt04mcg.crypto.MlsChat;
+import dev.krypt04mcg.crypto.OpenPgp;
+
 import java.util.HexFormat;
 
 public final class Krypt04McgConfig {
     // Public default. It provides no sender authentication or confidentiality.
     private static final String DEFAULT_KEY = "3cb037ff20756954acdbe25c02376ca20c126607c080fc0e842fcc188d12bc9c";
 
+    public OpenPgp.Algorithm openPgpAlgorithm = OpenPgp.Algorithm.DEFAULT;
+    public MlsChat.Algorithm mlsAlgorithm = MlsChat.Algorithm.DEFAULT;
     public String obfuscationKey = "";
     public boolean showProgress = true;
     public boolean showSentPlaintext = true;
@@ -13,6 +18,16 @@ public final class Krypt04McgConfig {
     public boolean enableUpdateCheck = true;
     public boolean showDisclaimerWarning = true;
     public String messagePrefix = "[Krypt04Mcg]";
+
+    public OpenPgp.Algorithm openPgpAlgorithm() {
+        if (openPgpAlgorithm == null) throw new IllegalArgumentException("Missing OpenPGP algorithm");
+        return openPgpAlgorithm;
+    }
+
+    public MlsChat.Algorithm mlsAlgorithm() {
+        if (mlsAlgorithm == null) throw new IllegalArgumentException("Missing MLS algorithm");
+        return mlsAlgorithm;
+    }
 
     public byte[] transportKey() {
         if (obfuscationKey == null) throw new IllegalArgumentException("Missing obfuscation key");

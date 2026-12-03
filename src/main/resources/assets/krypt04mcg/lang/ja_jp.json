@@ -29,5 +29,7 @@
   "text.autoconfig.krypt04mcg-v2.option.showProgress": "送信進捗を表示",
   "text.autoconfig.krypt04mcg-v2.option.showSentPlaintext": "送信メッセージの平文を表示",
   "text.autoconfig.krypt04mcg-v2.title": "Krypt04Mcg",
-  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)"
+  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)",
+  "text.autoconfig.krypt04mcg-v2.option.openPgpAlgorithm": "OpenPGP アルゴリズム",
+  "text.autoconfig.krypt04mcg-v2.option.mlsAlgorithm": "MLS 暗号スイート"
 }

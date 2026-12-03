@@ -13,6 +13,7 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 neoForge {
     version = neo_version
+    addModdingDependenciesTo(sourceSets.test)
     runs { client { client() } }
     mods { krypt04mcg { sourceSet(sourceSets.main) } }
 }

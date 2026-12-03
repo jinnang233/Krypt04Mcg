@@ -29,5 +29,7 @@
   "text.autoconfig.krypt04mcg-v2.option.showProgress": "Tampilkan Kemajuan",
   "text.autoconfig.krypt04mcg-v2.option.showSentPlaintext": "Tampilkan Plaintext Terkirim",
   "text.autoconfig.krypt04mcg-v2.title": "Krypt04Mcg",
-  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)"
+  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)",
+  "text.autoconfig.krypt04mcg-v2.option.openPgpAlgorithm": "Algoritma OpenPGP",
+  "text.autoconfig.krypt04mcg-v2.option.mlsAlgorithm": "Suite Sandi MLS"
 }

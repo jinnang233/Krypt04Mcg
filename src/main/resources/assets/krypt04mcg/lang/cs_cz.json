@@ -29,5 +29,7 @@
   "text.autoconfig.krypt04mcg-v2.option.showProgress": "Zobrazit průběh",
   "text.autoconfig.krypt04mcg-v2.option.showSentPlaintext": "Zobrazit odeslaný otevřený text",
   "text.autoconfig.krypt04mcg-v2.title": "Krypt04Mcg",
-  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)"
+  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)",
+  "text.autoconfig.krypt04mcg-v2.option.openPgpAlgorithm": "Algoritmus OpenPGP",
+  "text.autoconfig.krypt04mcg-v2.option.mlsAlgorithm": "Šifrovací sada MLS"
 }

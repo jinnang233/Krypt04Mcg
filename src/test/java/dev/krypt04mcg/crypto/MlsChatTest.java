@@ -123,4 +123,71 @@ class MlsChatTest {
         bob.join(rejoin.welcome(), MlsChat.hash(rejoin.welcome()));
         assertEquals("restored by re-invite", bob.decrypt(alice.encrypt("restored by re-invite")));
     }
+
+    @Test
+    void selectsPostQuantumSuitesFromConfigAndRejectsClassicalSignatureSuites() throws Exception {
+        var allowedSuiteIds = java.util.Set.of(
+                MlsCipherSuite.MLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44,
+                MlsCipherSuite.MLS_192_MLKEM768_AES256GCM_SHA384_MLDSA65,
+                MlsCipherSuite.MLS_256_MLKEM1024_AES256GCM_SHA384_MLDSA87);
+        assertEquals(allowedSuiteIds.size(), MlsChat.Algorithm.values().length);
+
+        var classicalSigHybridKem = MlsCipherSuite.BCMLS_128_MLKEM768X25519_AES256GCM_SHA384_Ed25519;
+        var wrong = new MLSMessage(WireFormat.mls_welcome);
+        wrong.welcome = new Welcome(classicalSigHybridKem,
+                new byte[classicalSigHybridKem.getKDF().getHashLength()], java.util.List.of(), new byte[0]);
+        byte[] wrongBytes = MLSOutputStream.encode(wrong);
+
+        for (var algorithm : MlsChat.Algorithm.values()) {
+            assertTrue(allowedSuiteIds.contains(algorithm.suiteId()));
+            var config = new dev.krypt04mcg.config.Krypt04McgConfig();
+            config.mlsAlgorithm = algorithm;
+
+            var operator = new MlsChat(config);
+            var member = new MlsChat(config);
+            operator.create();
+
+            byte[] kpBytes = member.keyPackage();
+            var decoded = (MLSMessage) MLSInputStream.decode(kpBytes, MLSMessage.class);
+            assertEquals(algorithm.suiteId(), decoded.keyPackage.getSuite().getSuiteID());
+
+            // Rejects a Welcome whose KEM is hybrid PQ but whose signature is classical Ed25519.
+            assertThrows(java.io.IOException.class, () -> member.join(wrongBytes, MlsChat.hash(wrongBytes)));
+
+            var invite = operator.add(kpBytes, MlsChat.hash(kpBytes));
+            invite.activate().run();
+            member.join(invite.welcome(), MlsChat.hash(invite.welcome()));
+
+            byte[] encrypted = operator.encrypt("x".repeat(OpenPgp.MAX_TEXT_BYTES));
+            assertTrue(encrypted.length <= dev.krypt04mcg.chat.ChatTransport.MAX_MESSAGE_BYTES);
+            assertEquals("x".repeat(OpenPgp.MAX_TEXT_BYTES), member.decrypt(encrypted));
+        }
+
+        // Verify 8-member Welcome fits MAX_CONTROL_BYTES even for ML-KEM-1024 + ML-DSA-87, and syncConfig resets mismatched groups.
+        var config = new dev.krypt04mcg.config.Krypt04McgConfig();
+        config.mlsAlgorithm = MlsChat.Algorithm.MLKEM1024_AES256GCM_SHA384_MLDSA87;
+        var operator = new MlsChat(config);
+        operator.create();
+        var peers = new java.util.ArrayList<MlsChat>();
+        for (int i = 1; i < 8; i++) {
+            var peer = new MlsChat(config);
+            byte[] kp = peer.keyPackage();
+            var change = operator.add(kp, MlsChat.hash(kp));
+            assertTrue(change.welcome().length <= MlsChat.MAX_CONTROL_BYTES);
+            assertTrue(change.commit().length <= MlsChat.MAX_CONTROL_BYTES);
+            change.activate().run();
+            for (var existing : peers) existing.apply(change.commit(), MlsChat.hash(change.commit()));
+            peer.join(change.welcome(), MlsChat.hash(change.welcome()));
+            peers.add(peer);
+        }
+        assertEquals("eight members", peers.getLast().decrypt(operator.encrypt("eight members")));
+        assertFalse(operator.syncConfig());
+        config.mlsAlgorithm = MlsChat.Algorithm.MLKEM768_AES256GCM_SHA384_MLDSA65;
+        assertThrows(IllegalStateException.class, () -> operator.encrypt("mismatch"));
+        assertTrue(operator.syncConfig());
+        assertFalse(operator.active());
+
+        config.mlsAlgorithm = null;
+        assertThrows(IllegalArgumentException.class, operator::create);
+    }
 }

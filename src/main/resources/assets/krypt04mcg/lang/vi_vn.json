@@ -29,5 +29,7 @@
   "text.autoconfig.krypt04mcg-v2.option.showProgress": "Hiện tiến trình",
   "text.autoconfig.krypt04mcg-v2.option.showSentPlaintext": "Hiện bản rõ đã gửi",
   "text.autoconfig.krypt04mcg-v2.title": "Krypt04Mcg",
-  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)"
+  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)",
+  "text.autoconfig.krypt04mcg-v2.option.openPgpAlgorithm": "Thuật toán OpenPGP",
+  "text.autoconfig.krypt04mcg-v2.option.mlsAlgorithm": "Bộ mã hóa MLS"
 }

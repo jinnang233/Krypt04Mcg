@@ -29,5 +29,7 @@
   "text.autoconfig.krypt04mcg-v2.option.showProgress": "Sende-Fortschritt anzeigen",
   "text.autoconfig.krypt04mcg-v2.option.showSentPlaintext": "Gesendeten Klartext anzeigen",
   "text.autoconfig.krypt04mcg-v2.title": "Krypt04Mcg",
-  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)"
+  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)",
+  "text.autoconfig.krypt04mcg-v2.option.openPgpAlgorithm": "OpenPGP-Algorithmus",
+  "text.autoconfig.krypt04mcg-v2.option.mlsAlgorithm": "MLS-Cipher-Suite"
 }

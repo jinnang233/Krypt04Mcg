@@ -29,5 +29,7 @@
   "text.autoconfig.krypt04mcg-v2.option.showProgress": "전송 진행 표시",
   "text.autoconfig.krypt04mcg-v2.option.showSentPlaintext": "보낸 메시지의 평문 표시",
   "text.autoconfig.krypt04mcg-v2.title": "Krypt04Mcg",
-  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)"
+  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)",
+  "text.autoconfig.krypt04mcg-v2.option.openPgpAlgorithm": "OpenPGP 알고리즘",
+  "text.autoconfig.krypt04mcg-v2.option.mlsAlgorithm": "MLS 암호 스위트"
 }

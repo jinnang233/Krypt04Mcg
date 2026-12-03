@@ -29,5 +29,7 @@
   "text.autoconfig.krypt04mcg-v2.option.showProgress": "Visa förlopp",
   "text.autoconfig.krypt04mcg-v2.option.showSentPlaintext": "Visa skickad klartext",
   "text.autoconfig.krypt04mcg-v2.title": "Krypt04Mcg",
-  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)"
+  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)",
+  "text.autoconfig.krypt04mcg-v2.option.openPgpAlgorithm": "OpenPGP-algoritm",
+  "text.autoconfig.krypt04mcg-v2.option.mlsAlgorithm": "MLS-chiffersvit"
 }

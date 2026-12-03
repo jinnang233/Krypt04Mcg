@@ -29,5 +29,7 @@
   "text.autoconfig.krypt04mcg-v2.option.showProgress": "Показувати прогрес",
   "text.autoconfig.krypt04mcg-v2.option.showSentPlaintext": "Показувати відкритий текст надісланих повідомлень",
   "text.autoconfig.krypt04mcg-v2.title": "Krypt04Mcg",
-  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)"
+  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)",
+  "text.autoconfig.krypt04mcg-v2.option.openPgpAlgorithm": "Алгоритм OpenPGP",
+  "text.autoconfig.krypt04mcg-v2.option.mlsAlgorithm": "Набір шифрів MLS"
 }

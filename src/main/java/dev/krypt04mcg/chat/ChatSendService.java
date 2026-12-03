@@ -20,7 +20,7 @@ public final class ChatSendService {
     private static final int MLS = 2;
     public static final String GROUP = "mls";
     private final OpenPgp pgp;
-    private final MlsChat mls = new MlsChat();
+    private final MlsChat mls;
     private final ChatTransport transport;
     private final ChatConversationStore history;
     private final Krypt04McgConfig config;
@@ -32,10 +32,20 @@ public final class ChatSendService {
         this.root = root;
         this.config = config;
         this.notice = notice;
-        pgp = new OpenPgp(root, owner);
+        pgp = new OpenPgp(root, owner, config);
+        mls = new MlsChat(config);
         history = new ChatConversationStore(root, () -> config.enableConversationHistory);
         transport = new ChatTransport(connection, sendChat, config.transportKey(), this::receivePgp, this::receiveMls);
         Krypt04McgApi.initialize(transport.api());
+    }
+
+    public void applyConfig(Krypt04McgConfig updated) {
+        updated.openPgpAlgorithm();
+        updated.mlsAlgorithm();
+        transport.setKey(updated.transportKey());
+        if (mls.syncConfig()) {
+            history.clearGroup();
+        }
     }
 
     public ChatTransport transport() {

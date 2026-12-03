@@ -89,7 +89,7 @@ public final class Krypt04McgMod {
             hud = new TransferProgressHud(progress, config);
             OptionalClothConfig.registerSaveListener(updated -> {
                 ClientMessages.setMessagePrefix(updated.messagePrefix);
-                chat.transport().setKey(updated.transportKey());
+                chat.applyConfig(updated);
             });
         } catch (Exception error) {
             LOGGER.error("Krypt04Mcg could not initialize", error);

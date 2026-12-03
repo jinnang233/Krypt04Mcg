@@ -147,4 +147,58 @@ class OpenPgpTest {
             // Integrity failures can surface while reading or finalizing the library stream.
         }
     }
+
+    @Test
+    void selectsPostQuantumHybridAlgorithmsFromConfigAndIsolatesProfiles() throws Exception {
+        var allowedSignatures = java.util.Set.of(
+                PublicKeyAlgorithmTags.MLDSA65_Ed25519,
+                PublicKeyAlgorithmTags.MLDSA87_Ed448,
+                PublicKeyAlgorithmTags.SLHDSA_SHAKE_128s);
+        var allowedKems = java.util.Set.of(
+                PublicKeyAlgorithmTags.MLKEM768_X25519,
+                PublicKeyAlgorithmTags.MLKEM1024_X448);
+
+        for (var algorithm : OpenPgp.Algorithm.values()) {
+            assertTrue(allowedSignatures.contains(algorithm.signingTag()));
+            assertTrue(allowedKems.contains(algorithm.encryptionTag()));
+
+            var config = new dev.krypt04mcg.config.Krypt04McgConfig();
+            config.openPgpAlgorithm = algorithm;
+            Path pairRoot = root.resolve(algorithm.name().toLowerCase(java.util.Locale.ROOT));
+            var alice = new OpenPgp(pairRoot.resolve("alice"), "Alice", config);
+            var bob = new OpenPgp(pairRoot.resolve("bob"), "Bob", config);
+            String aliceFp = alice.exportKey();
+            String bobFp = bob.exportKey();
+            Files.copy(pairRoot.resolve("alice/public.asc"), pairRoot.resolve("bob/contact.asc"));
+            Files.copy(pairRoot.resolve("bob/public.asc"), pairRoot.resolve("alice/contact.asc"));
+            alice.importContact("Bob", bobFp);
+            bob.importContact("Alice", aliceFp);
+
+            var api = new BcOpenPGPApi();
+            var cert = api.readKeyOrCertificate().parseCertificate(Files.readAllBytes(pairRoot.resolve("alice/public.asc")));
+            assertEquals(algorithm.signingTag(), cert.getPrimaryKey().getAlgorithm());
+            assertEquals(algorithm.encryptionTag(), cert.getEncryptionKeys().getFirst().getAlgorithm());
+
+            String text = "hello post-quantum chat (" + algorithm.name() + ") " + "x".repeat(256);
+            byte[] packet = alice.encrypt("Bob", text);
+            assertTrue(packet.length <= dev.krypt04mcg.chat.ChatTransport.MAX_MESSAGE_BYTES);
+            assertEquals(text, bob.decrypt("Alice", packet));
+        }
+
+        // Switching algorithm in config uses a separate key without overwriting secret-pq.asc or accepting mismatched peers.
+        var switchConfig = new dev.krypt04mcg.config.Krypt04McgConfig();
+        Path sharedAccount = root.resolve("switched");
+        var switched = new OpenPgp(sharedAccount, "Alice", switchConfig);
+        String defaultFp = switched.exportKey();
+        switchConfig.openPgpAlgorithm = OpenPgp.Algorithm.MLDSA87_ED448_MLKEM1024_X448;
+        String level5Fp = switched.exportKey();
+        assertNotEquals(defaultFp, level5Fp);
+        Files.copy(sharedAccount.resolve("public.asc"), sharedAccount.resolve("contact.asc"));
+        switchConfig.openPgpAlgorithm = OpenPgp.Algorithm.DEFAULT;
+        assertEquals(defaultFp, switched.exportKey());
+        assertThrows(java.io.IOException.class, () -> switched.importContact("Peer", level5Fp));
+
+        switchConfig.openPgpAlgorithm = null;
+        assertThrows(IllegalArgumentException.class, switched::exportKey);
+    }
 }

@@ -29,5 +29,7 @@
   "text.autoconfig.krypt04mcg-v2.option.showProgress": "显示发送进度",
   "text.autoconfig.krypt04mcg-v2.option.showSentPlaintext": "显示发送消息的明文",
   "text.autoconfig.krypt04mcg-v2.title": "Krypt04Mcg",
-  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "混淆密钥（64 位十六进制，留空使用公开默认密钥）"
+  "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "混淆密钥（64 位十六进制，留空使用公开默认密钥）",
+  "text.autoconfig.krypt04mcg-v2.option.openPgpAlgorithm": "OpenPGP 算法",
+  "text.autoconfig.krypt04mcg-v2.option.mlsAlgorithm": "MLS 密码套件"
 }

@@ -1,5 +1,6 @@
 package dev.krypt04mcg.crypto;
 
+import dev.krypt04mcg.config.Krypt04McgConfig;
 import org.bouncycastle.crypto.AsymmetricCipherKeyPair;
 import org.bouncycastle.mls.TreeKEM.LeafIndex;
 import org.bouncycastle.mls.TreeKEM.LeafNode;
@@ -28,33 +29,95 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 /** One live MLS group. The operator confirms enrollment and commits outside Minecraft. */
 public final class MlsChat {
-    private static final MlsCipherSuite SUITE = MlsCipherSuite.BCMLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44;
+    /**
+     * Selectable MLS cipher suites where both KEM and signature are post-quantum or post-quantum hybrid algorithms.
+     */
+    public enum Algorithm {
+        MLKEM768_X25519_CHACHA20POLY1305_SHA384_MLDSA44(
+                MlsCipherSuite.BCMLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44,
+                "ML-KEM-768 + X25519, ChaCha20-Poly1305, SHA-384, ML-DSA-44"),
+        MLKEM768_AES256GCM_SHA384_MLDSA65(
+                MlsCipherSuite.BCMLS_192_MLKEM768_AES256GCM_SHA384_MLDSA65,
+                "ML-KEM-768, AES-256-GCM, SHA-384, ML-DSA-65"),
+        MLKEM1024_AES256GCM_SHA384_MLDSA87(
+                MlsCipherSuite.BCMLS_256_MLKEM1024_AES256GCM_SHA384_MLDSA87,
+                "ML-KEM-1024, AES-256-GCM, SHA-384, ML-DSA-87");
+
+        public static final Algorithm DEFAULT = MLKEM768_X25519_CHACHA20POLY1305_SHA384_MLDSA44;
+
+        private final MlsCipherSuite cipherSuite;
+        private final String displayName;
+
+        Algorithm(MlsCipherSuite cipherSuite, String displayName) {
+            this.cipherSuite = cipherSuite;
+            this.displayName = displayName;
+        }
+
+        public MlsCipherSuite cipherSuite() {
+            return cipherSuite;
+        }
+
+        public short suiteId() {
+            return cipherSuite.getSuiteID();
+        }
+
+        public String displayName() {
+            return displayName;
+        }
+
+        @Override
+        public String toString() {
+            return displayName;
+        }
+    }
+
     private static final Duration ENROLLMENT_LIFETIME = Duration.ofDays(7);
     private static final int MAX_LEAVES = 8;
-    public static final int MAX_CONTROL_BYTES = 96 * 1024;
+    public static final int MAX_CONTROL_BYTES = 128 * 1024;
     private final SecureRandom random = new SecureRandom();
+    private final Supplier<Algorithm> algorithm;
     private Group group;
     private Pending pending;
 
+    public MlsChat() {
+        this(() -> Algorithm.DEFAULT);
+    }
+
+    public MlsChat(Krypt04McgConfig config) {
+        this(Objects.requireNonNull(config, "Missing config")::mlsAlgorithm);
+    }
+
+    public MlsChat(Algorithm algorithm) {
+        this(() -> Objects.requireNonNull(algorithm, "Missing MLS algorithm"));
+    }
+
+    MlsChat(Supplier<Algorithm> algorithm) {
+        this.algorithm = Objects.requireNonNull(algorithm, "Missing MLS algorithm supplier");
+    }
+
     public void create() throws Exception {
         requireInactive();
-        Identity local = identity();
-        group = new Group(random.generateSeed(32), SUITE, local.encryption(), local.signing(), local.leaf(), List.of());
+        MlsCipherSuite suite = currentSuite();
+        Identity local = identity(suite);
+        group = new Group(random.generateSeed(32), suite, local.encryption(), local.signing(), local.leaf(), List.of());
         discardPending();
     }
 
     public byte[] keyPackage() throws Exception {
         requireInactive();
-        Identity local = identity();
-        var init = SUITE.getHPKE().generatePrivateKey();
-        var keyPackage = new KeyPackage(SUITE, SUITE.getHPKE().serializePublicKey(init.getPublic()),
+        MlsCipherSuite suite = currentSuite();
+        Identity local = identity(suite);
+        var init = suite.getHPKE().generatePrivateKey();
+        var keyPackage = new KeyPackage(suite, suite.getHPKE().serializePublicKey(init.getPublic()),
                 local.leaf(), List.of(), local.signing());
         byte[] bytes = MLSOutputStream.encode(MLSMessage.keyPackage(keyPackage));
         discardPending();
-        pending = new Pending(SUITE.getHPKE().serializePrivateKey(init.getPrivate()), local, keyPackage);
+        pending = new Pending(suite.getHPKE().serializePrivateKey(init.getPrivate()), local, keyPackage);
         return bytes;
     }
 
@@ -65,8 +128,13 @@ public final class MlsChat {
             discardPending();
             throw new IOException("Expired MLS KeyPackage; generate a new one");
         }
+        MlsCipherSuite suite = currentSuite();
+        if (pending.keyPackage().getSuite().getSuiteID() != suite.getSuiteID()) {
+            discardPending();
+            throw new IllegalStateException("Configured MLS cipher suite changed; generate a new KeyPackage");
+        }
         var message = approved(welcome, expectedHash, WireFormat.mls_welcome);
-        if (message.welcome.getSuite().getSuiteID() != SUITE.getSuiteID()) {
+        if (message.welcome.getSuite().getSuiteID() != suite.getSuiteID()) {
             throw new IOException("Unsupported MLS cipher suite");
         }
         var local = pending.identity();
@@ -78,9 +146,10 @@ public final class MlsChat {
     }
 
     public Change add(byte[] keyPackage, String expectedHash) throws Exception {
-        requireGroup();
+        Group current = requireGroup();
+        MlsCipherSuite suite = requireMatchingSuite(current);
         var key = approved(keyPackage, expectedHash, WireFormat.mls_key_package).keyPackage;
-        if (key.getSuite().getSuiteID() != SUITE.getSuiteID() || !key.verify() || !key.getLeafNode().verifyLifetime()
+        if (key.getSuite().getSuiteID() != suite.getSuiteID() || !key.verify() || !key.getLeafNode().verifyLifetime()
                 || Arrays.equals(key.getLeafNode().getEncryptionKey(), key.getInitKey())) {
             throw new IOException("Invalid MLS KeyPackage");
         }
@@ -89,6 +158,7 @@ public final class MlsChat {
 
     public Change remove(int leaf) throws Exception {
         Group current = requireGroup();
+        requireMatchingSuite(current);
         if (leaf < 0 || leaf >= current.getTree().getSize().leafCount() || leaf == current.getIndex().value()
                 || current.getTree().getLeafNode(new LeafIndex(leaf)) == null) {
             throw new IllegalArgumentException("Expected another member's occupied leaf index");
@@ -98,7 +168,8 @@ public final class MlsChat {
 
     private Change commit(Proposal proposal) throws Exception {
         Group current = requireGroup();
-        var next = current.commit(new Secret(random.generateSeed(SUITE.getKDF().getHashLength())),
+        MlsCipherSuite suite = requireMatchingSuite(current);
+        var next = current.commit(new Secret(random.generateSeed(suite.getKDF().getHashLength())),
                 new Group.CommitOptions(List.of(proposal), true, true, new Group.LeafNodeOptions()),
                 new Group.MessageOptions(true, new byte[0], 0),
                 new Group.CommitParameters(Group.NORMAL_COMMIT_PARAMS));
@@ -119,6 +190,7 @@ public final class MlsChat {
 
     public void apply(byte[] commit, String expectedHash) throws Exception {
         var current = requireGroup();
+        requireMatchingSuite(current);
         var message = approved(commit, expectedHash, WireFormat.mls_private_message);
         if (message.getContentType() != ContentType.COMMIT || message.getEpoch() != current.getEpoch()) {
             throw new IOException("Commit is not for the current MLS epoch");
@@ -135,11 +207,13 @@ public final class MlsChat {
     }
 
     public byte[] encrypt(String text) throws Exception {
-        return MLSOutputStream.encode(requireGroup().protect(new byte[0], OpenPgp.textBytes(text), 0));
+        Group current = requireGroup();
+        requireMatchingSuite(current);
+        return MLSOutputStream.encode(current.protect(new byte[0], OpenPgp.textBytes(text), 0));
     }
 
     public String decrypt(byte[] ciphertext) throws Exception {
-        if (group == null) return null;
+        if (group == null || group.getSuite().getSuiteID() != currentSuite().getSuiteID()) return null;
         var message = decode(ciphertext, WireFormat.mls_private_message);
         if (message.getContentType() != ContentType.APPLICATION
                 || message.getEpoch() != group.getEpoch()) return null;
@@ -148,6 +222,17 @@ public final class MlsChat {
 
     public boolean active() {
         return group != null;
+    }
+
+    public boolean syncConfig() {
+        MlsCipherSuite suite = currentSuite();
+        boolean groupMismatch = group != null && group.getSuite().getSuiteID() != suite.getSuiteID();
+        boolean pendingMismatch = pending != null && pending.keyPackage().getSuite().getSuiteID() != suite.getSuiteID();
+        if (groupMismatch || pendingMismatch) {
+            clear();
+            return true;
+        }
+        return false;
     }
 
     public String status() {
@@ -173,13 +258,13 @@ public final class MlsChat {
         pending = null;
     }
 
-    private Identity identity() throws Exception {
-        var signing = SUITE.generateSignatureKeyPair();
-        byte[] secret = SUITE.serializeSignaturePrivateKey(signing.getPrivate());
-        byte[] publicKey = SUITE.serializeSignaturePublicKey(signing.getPublic());
-        var encryption = SUITE.getHPKE().generatePrivateKey();
-        var leaf = new LeafNode(SUITE, SUITE.getHPKE().serializePublicKey(encryption.getPublic()), publicKey,
-                Credential.forBasic(publicKey), capabilities(), enrollmentLifetime(), List.of(), secret);
+    private Identity identity(MlsCipherSuite suite) throws Exception {
+        var signing = suite.generateSignatureKeyPair();
+        byte[] secret = suite.serializeSignaturePrivateKey(signing.getPrivate());
+        byte[] publicKey = suite.serializeSignaturePublicKey(signing.getPublic());
+        var encryption = suite.getHPKE().generatePrivateKey();
+        var leaf = new LeafNode(suite, suite.getHPKE().serializePublicKey(encryption.getPublic()), publicKey,
+                Credential.forBasic(publicKey), capabilities(suite), enrollmentLifetime(), List.of(), secret);
         return new Identity(encryption, secret, leaf);
     }
 
@@ -192,16 +277,30 @@ public final class MlsChat {
         return new LifeTime(new MLSInputStream(stream.toByteArray()));
     }
 
-    private static Capabilities capabilities() throws IOException {
+    private static Capabilities capabilities(MlsCipherSuite suite) throws IOException {
         // bcmls 1.87 has no public suite setter. Encode the RFC 9420 Capabilities
         // fields with its codec so the leaf advertises the actual private-use suite.
         var stream = new MLSOutputStream();
         stream.writeList(List.of(ProtocolVersion.mls10));
-        stream.writeList(List.of(SUITE.getSuiteID()));
+        stream.writeList(List.of(suite.getSuiteID()));
         stream.writeList(List.of()); // Extensions
         stream.writeList(List.of()); // Proposals
         stream.writeList(List.of(CredentialType.basic));
         return (Capabilities) MLSInputStream.decode(stream.toByteArray(), Capabilities.class);
+    }
+
+    private MlsCipherSuite currentSuite() {
+        Algorithm current = algorithm.get();
+        if (current == null) throw new IllegalArgumentException("Missing MLS algorithm");
+        return current.cipherSuite();
+    }
+
+    private MlsCipherSuite requireMatchingSuite(Group current) {
+        MlsCipherSuite suite = currentSuite();
+        if (current.getSuite().getSuiteID() != suite.getSuiteID()) {
+            throw new IllegalStateException("Active MLS group uses a different cipher suite; leave the group first");
+        }
+        return suite;
     }
 
     private Group requireGroup() {
