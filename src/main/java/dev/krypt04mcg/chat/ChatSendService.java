@@ -21,7 +21,6 @@ import java.util.function.Supplier;
 public final class ChatSendService {
     private static final Logger LOGGER = LoggerFactory.getLogger(ChatSendService.class);
     private static final int OPENPGP = 1;
-    private static final int MLS = 2;
     public static final String GROUP = "mls";
     private final OpenPgp pgp;
     private final MlsChat mls;
@@ -32,11 +31,13 @@ public final class ChatSendService {
     private final Notice notice;
     private final BiConsumer<String, Path> exportNotice;
     private final Path root;
+    private final String owner;
 
     public ChatSendService(Path root, String owner, Krypt04McgConfig config, Supplier<?> connection,
                            Consumer<String> sendChat, Notice notice,
                            BiConsumer<String, Path> exportNotice) throws IOException {
         this.root = root;
+        this.owner = owner;
         this.config = config;
         this.notice = notice;
         this.exportNotice = exportNotice;
@@ -82,7 +83,7 @@ public final class ChatSendService {
         }
         return run(() -> {
             if (target.equals("#" + GROUP)) {
-                transport.api().send(MLS, mls.encrypt(text));
+                invites.sendMessage(text);
                 history.outgoingGroup(GROUP, text);
             } else {
                 transport.sendDirect(OPENPGP, target, pgp.encrypt(target, text));
@@ -105,7 +106,7 @@ public final class ChatSendService {
 
     public int createGroup() {
         return run(() -> {
-            mls.create();
+            mls.create(owner);
             invites.clear();
             showGroupStatus();
         });

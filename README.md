@@ -24,13 +24,13 @@ Groups use Bouncy Castle 1.87's draft post-quantum or post-quantum hybrid MLS su
 
 ### In-game invitations
 
-On a server with the Krypt04Mcg chat relay, the operator and each invitee first import and verify each other's OpenPGP fingerprints. Use matching OpenPGP profiles, MLS suites and transport keys. Keep members connected during membership changes.
+On a server with the Krypt04Mcg chat relay, update all clients and create a fresh group. The operator and each invitee first import and verify each other's OpenPGP fingerprints. Use matching OpenPGP profiles, MLS suites and transport keys. Keep members connected during membership changes.
 
 1. The operator runs `/k04m mls create` and then `/k04m mls invite <player>`.
 2. The player clicks the accept command in the invitation or runs `/k04m mls accept <operator>`. Invitations expire after five minutes. The KeyPackage, Welcome and updates for existing members are exchanged automatically.
 3. After joining, send with `/k04m gtell <message>` or select **#mls** in the chat panel. The operator can use `/k04m mls status` and `/k04m mls remove <leaf>` to remove a member. The operator's client sends the Commit to the group.
 
-Relay submission has no delivery receipt. Wait for the members to see the update before sending. A client that missed an update may need to leave and be re-invited after the operator removes its stale leaf. Disconnect or restart clears local group state.
+On a relay-enabled connection, group messages are sent to the current members over Custom Payload. If the channel is unavailable, they use ordinary chat. Manual file groups continue to use ordinary chat. Relay submission has no delivery receipt. Wait for the members to see the update before sending. A client that missed an update may need to leave and be re-invited after the operator removes its stale leaf. Disconnect or restart clears local group state.
 
 ### Manual file exchange
 
@@ -42,11 +42,11 @@ Each client can hold one live group with up to eight MLS leaves. The file workfl
 4. Send with `/k04m gtell <message>` or select **#mls** in the chat panel. The UI identifies messages as MLS group messages. Group authentication is handled by MLS and the UI makes no per-player identity claim.
 5. Use `/k04m mls status` to see the current epoch and occupied leaf indices. The operator can run `/k04m mls remove <leaf>` and distribute the resulting Commit. Remaining members apply it before sending more messages.
 
-Disconnecting, restarting or running `/k04m mls leave` clears MLS state. Since the BC MLS API used here does not expose stable state serialization, recovering after a restart requires removing the stale leaf and generating a fresh KeyPackage and Welcome. If the operator loses their state, recreate the group. Membership files use standard MLS encoding. Only application messages go over ordinary Minecraft chat. In-game enrollment uses the directed relay. The mod does not provide group discovery, an MLS delivery service, durable epoch state or automatic recovery.
+Disconnecting, restarting or running `/k04m mls leave` clears MLS state. Since the BC MLS API used here does not expose stable state serialization, recovering after a restart requires removing the stale leaf and generating a fresh KeyPackage and Welcome. If the operator loses their state, recreate the group. Membership files use standard MLS encoding. In-game enrollment uses the directed relay. Ordinary chat can carry MLS application messages when needed. The mod does not provide group discovery, an MLS delivery service, durable epoch state or automatic recovery.
 
 ## Configuration and transport
 
-Direct OpenPGP chat uses the existing `krypt04mcg:chat_fragment` relay channel when the server advertises it to the client. A compatible relay plugin must forward the payload to an online recipient subscribed to that channel. When the channel is unavailable at enqueue time, the whole message uses ordinary chat. A relay failure during a batch does not retry it over public chat. The send HUD reports local submission; the relay does not acknowledge delivery. MLS application messages and external Provider messages use ordinary chat. In-game MLS enrollment requires the relay and uses larger fragments on the same channel.
+Direct OpenPGP chat uses the existing `krypt04mcg:chat_fragment` relay channel when the server advertises it to the client. A compatible relay plugin must forward the payload to an online recipient subscribed to that channel. When the channel is unavailable at enqueue time, the whole message uses ordinary chat. A relay failure during a batch does not retry it over public chat. The send HUD reports local submission; the relay does not acknowledge delivery. External Provider messages use ordinary chat. In-game MLS enrollment and eligible group messages use the same relay channel with larger fragments.
 
 
 Optional Cloth Config exposes a v2 settings screen for selecting the post-quantum / post-quantum hybrid OpenPGP profile and MLS cipher suite, as well as transport and UI options. Its obfuscation-key field accepts 64 hex digits for 32 bytes of key material. Use the same key and algorithm settings on every participating client. Empty selects the published built-in key. Use an independently generated random key if you choose a custom key. The field is stored in local configuration, so handle that file accordingly.

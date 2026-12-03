@@ -15,6 +15,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
@@ -50,7 +51,7 @@ public final class ChatTransport {
     private SecretKeySpec key;
     private BooleanSupplier relayAvailable = () -> false;
     private BiConsumer<String, String> relaySender;
-    private BiConsumer<String, String> controlSender;
+    private BiConsumer<String, String> largeRelaySender;
     private Krypt04McgApi.Provider controlReceiver;
 
     public ChatTransport(Supplier<?> connection, Consumer<String> chat, byte[] key,
@@ -86,37 +87,52 @@ public final class ChatTransport {
         relaySender = sender;
     }
 
-    public void setControlRelay(BiConsumer<String, String> sender) {
-        controlSender = sender;
+    public void setLargeRelay(BiConsumer<String, String> sender) {
+        largeRelaySender = sender;
     }
 
     void setControlReceiver(Krypt04McgApi.Provider receiver) {
         controlReceiver = receiver;
     }
 
-    boolean controlRelayAvailable() {
-        return controlSender != null && relayAvailable.getAsBoolean();
+    boolean largeRelayAvailable() {
+        return largeRelaySender != null && relayAvailable.getAsBoolean();
     }
 
     void sendInvitation(String target, byte[] message) throws GeneralSecurityException {
-        if (!controlRelayAvailable()) throw new IllegalStateException("MLS invitations require the Minecraft relay");
+        if (!largeRelayAvailable()) throw new IllegalStateException("MLS invitations require the Minecraft relay");
         // Keep the first contact within the version-2 codec limit. Larger version-3 packets
         // are sent only after the invitee demonstrates support by accepting.
         send(3, message, line -> sendRelay(target, line), false);
     }
 
     void sendControls(Map<String, byte[]> messages) throws GeneralSecurityException {
-        if (!controlRelayAvailable()) throw new IllegalStateException("MLS invitations require the Minecraft relay");
         var submissions = new ArrayList<Runnable>();
         for (var message : messages.entrySet()) {
-            for (String line : relayFragments.fragment(seal(3, message.getValue(), MAX_RELAY_MESSAGE_BYTES))) {
-                submissions.add(() -> {
-                    if (!controlRelayAvailable()) throw new IllegalStateException("The chat relay channel is no longer available");
-                    controlSender.accept(message.getKey(), line);
-                });
-            }
+            var lines = relayFragments.fragment(seal(3, message.getValue(), MAX_RELAY_MESSAGE_BYTES));
+            queueRelayLines(submissions, message.getKey(), lines);
         }
         outgoing.enqueue(submissions, false);
+    }
+
+    void sendGroupRelay(List<String> recipients, byte[] message) throws GeneralSecurityException {
+        if (recipients.isEmpty()) return;
+        var lines = relayFragments.fragment(seal(2, message, MAX_MESSAGE_BYTES));
+        var submissions = new ArrayList<Runnable>();
+        for (String recipient : recipients) {
+            queueRelayLines(submissions, recipient, lines);
+        }
+        outgoing.enqueue(submissions, false);
+    }
+
+    private void queueRelayLines(List<Runnable> submissions, String recipient, List<String> lines) {
+        if (!largeRelayAvailable()) throw new IllegalStateException("The chat relay channel is not available");
+        for (String line : lines) {
+            submissions.add(() -> {
+                if (!largeRelayAvailable()) throw new IllegalStateException("The chat relay channel is no longer available");
+                largeRelaySender.accept(recipient, line);
+            });
+        }
     }
 
     public void receiveRelayFragment(String sender, String line) {
@@ -125,8 +141,8 @@ public final class ChatTransport {
         if (fragment != null) accept(sender, fragment, incoming, true);
     }
 
-    public void receiveControlFragment(String sender, String line) {
-        if (controlReceiver == null || !validSender(sender)) return;
+    public void receiveLargeRelayFragment(String sender, String line) {
+        if (!validSender(sender)) return;
         var fragment = relayFragments.parse(line);
         if (fragment == null) return;
         accept(sender, fragment, incomingRelay, true);
@@ -228,7 +244,7 @@ public final class ChatTransport {
         try {
             if (id == 3 && relay && controlReceiver != null) {
                 controlReceiver.receive(sender, protocol);
-            } else if (reassembler == incoming) {
+            } else if (reassembler == incoming || (id == 2 && protocol.length <= MAX_MESSAGE_BYTES)) {
                 api.receive(id, sender, protocol);
             }
         } catch (Exception rejected) {

@@ -47,7 +47,7 @@ final class MlsInvites {
             throw new IOException("Create a group before sending invitations");
         }
         var invitation = new Invitation(peer, UUID.randomUUID(), System.nanoTime());
-        if (!transport.controlRelayAvailable()) throw new IOException("In-game MLS invitations require the relay");
+        if (!transport.largeRelayAvailable()) throw new IOException("In-game MLS invitations require the relay");
         transport.sendInvitation(peer, encrypt(peer, INVITE, invitation.id(), new byte[0]));
         hosting = true;
         sent = invitation;
@@ -58,7 +58,7 @@ final class MlsInvites {
         if (mls.active() || (!live(offered) || !offered.peer().equalsIgnoreCase(peer))) {
             throw new IOException("No current invitation from that contact");
         }
-        send(offered.peer(), KEY_PACKAGE, offered.id(), mls.keyPackage());
+        send(offered.peer(), KEY_PACKAGE, offered.id(), mls.keyPackage(owner));
         accepted = offered;
         offered = null;
         notice.show("invite_accepted", peer);
@@ -99,7 +99,7 @@ final class MlsInvites {
     }
 
     private void add(String peer, UUID id, byte[] keyPackage) throws Exception {
-        var change = mls.add(keyPackage);
+        var change = mls.addInvited(keyPackage, peer);
         if (change.addedLeaf() < 0 || members.containsKey(change.addedLeaf())) {
             throw new IOException("Unexpected MLS leaf for invited member");
         }
@@ -131,7 +131,7 @@ final class MlsInvites {
     }
 
     private void send(String peer, byte type, UUID id, byte[] payload) throws Exception {
-        if (!transport.controlRelayAvailable()) throw new IOException("In-game MLS invitations require the relay");
+        if (!transport.largeRelayAvailable()) throw new IOException("In-game MLS invitations require the relay");
         transport.sendControls(Map.of(peer, encrypt(peer, type, id, payload)));
     }
 
@@ -139,6 +139,14 @@ final class MlsInvites {
         var message = ByteBuffer.allocate(HEADER + payload.length)
                 .put(type).putLong(id.getMostSignificantBits()).putLong(id.getLeastSignificantBits()).put(payload);
         return pgp.encryptControl(peer, message.array());
+    }
+
+    void sendMessage(String text) throws Exception {
+        if ((hosting || operator != null) && transport.largeRelayAvailable()) {
+            transport.sendGroupRelay(mls.relayRecipients(), mls.encrypt(text));
+            return;
+        }
+        transport.api().send(2, mls.encrypt(text));
     }
 
     boolean managed() {

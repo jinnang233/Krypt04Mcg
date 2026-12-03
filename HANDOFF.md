@@ -38,6 +38,12 @@ The operator creates a group and invites a mutually pinned OpenPGP contact. The 
 
 47 shared tests pass, including a three-client simulated relay test with real OpenPGP and MLS, unpinned inviter rejection, explicit acceptance, unauthorized member Commit rejection and removal. Language CI passes for all 24 locales. Fabric Loom 1.19.2 remains unresolved. NeoForge's NeoForm Runtime download still returns HTTP 403. The loader events, clickable invitation, live relay and real cross-loader game are unverified. On a working build environment, start with two clients, then add a third and remove a member. Simulate a missed Commit before planning recovery. Relay submission has no delivery receipt. Restart and disconnect still clear the MLS state. Authenticated display names and durable state remain separate work.
 
+## MLS application messages over Custom Payload
+
+The game-invitation flow now places a Minecraft routing name in each MLS Basic Credential. The operator verifies the invitee's credential against the pinned OpenPGP sender before admission. The sender encrypts each group message once with MLS and queues the same ciphertext for each other member on the existing relay. A removal updates the routing list with the MLS tree. Manual file groups and connections without relay use ordinary chat. All game-invitation participants need this version and a freshly enrolled group. No relay plugin change was needed. Routing names do not provide per-message sender display.
+
+The shared simulated relay test covers operator and member sends, removal from the send list and ordinary-chat fallback. The loader builds still stop at Fabric Loom and NeoForm Runtime resolution, so in-game verification remains pending.
+
 ## Pending
 
 Both Gradle builds were attempted. Fabric stops before compilation while resolving Fabric Loom 1.19.2. NeoForge stops at `createMinecraftArtifacts` resolving `neoform-runtime:2.0.31`. The cloud proxy returned HTTP 403 for the relevant dependency hosts. Loader compilation, dependency embedding, the NeoForge-specific Cloth Config test, Windows storage and real cross-loader Minecraft traffic are unverified. The environment onboarding draft already includes the necessary additional domains. No production-readiness or audit claim is made.

@@ -58,7 +58,7 @@ public final class Krypt04McgMod {
                     if (payload.version() == ChatFragmentPayload.VERSION) {
                         chat.transport().receiveRelayFragment(payload.peer(), payload.fragment());
                     } else if (payload.version() == ChatFragmentPayload.CONTROL_VERSION) {
-                        chat.transport().receiveControlFragment(payload.peer(), payload.fragment());
+                        chat.transport().receiveLargeRelayFragment(payload.peer(), payload.fragment());
                     }
                 })));
         modBus.addListener((RegisterGuiLayersEvent event) -> event.registerAboveAll(
@@ -119,7 +119,7 @@ public final class Krypt04McgMod {
                 return connection != null && NetworkRegistry.hasChannel(connection, ChatFragmentPayload.TYPE.id());
             }, (target, line) -> ClientPacketDistributor.sendToServer(
                     new ChatFragmentPayload(target, line, ChatFragmentPayload.VERSION)));
-            chat.transport().setControlRelay((target, line) -> ClientPacketDistributor.sendToServer(
+            chat.transport().setLargeRelay((target, line) -> ClientPacketDistributor.sendToServer(
                     new ChatFragmentPayload(target, line, ChatFragmentPayload.CONTROL_VERSION)));
             hud = new TransferProgressHud(progress, config);
             OptionalClothConfig.registerSaveListener(updated -> {

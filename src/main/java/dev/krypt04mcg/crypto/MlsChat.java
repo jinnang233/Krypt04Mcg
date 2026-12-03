@@ -21,13 +21,17 @@ import org.bouncycastle.mls.crypto.Secret;
 import org.bouncycastle.mls.protocol.Group;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -101,17 +105,25 @@ public final class MlsChat {
     }
 
     public void create() throws Exception {
+        create(null);
+    }
+
+    public void create(String player) throws Exception {
         requireInactive();
         MlsCipherSuite suite = currentSuite();
-        Identity local = identity(suite);
+        Identity local = identity(suite, player);
         group = new Group(random.generateSeed(32), suite, local.encryption(), local.signing(), local.leaf(), List.of());
         discardPending();
     }
 
     public byte[] keyPackage() throws Exception {
+        return keyPackage(null);
+    }
+
+    public byte[] keyPackage(String player) throws Exception {
         requireInactive();
         MlsCipherSuite suite = currentSuite();
-        Identity local = identity(suite);
+        Identity local = identity(suite, player);
         var init = suite.getHPKE().generatePrivateKey();
         var keyPackage = new KeyPackage(suite, suite.getHPKE().serializePublicKey(init.getPublic()),
                 local.leaf(), List.of(), local.signing());
@@ -156,12 +168,20 @@ public final class MlsChat {
     }
 
     public Change add(byte[] keyPackage) throws Exception {
+        return addInvited(keyPackage, null);
+    }
+
+    /** Bind the MLS credential to the independently authenticated invitation sender. */
+    public Change addInvited(byte[] keyPackage, String player) throws Exception {
         Group current = requireGroup();
         MlsCipherSuite suite = requireMatchingSuite(current);
         var key = decode(keyPackage, WireFormat.mls_key_package).keyPackage;
         if (key.getSuite().getSuiteID() != suite.getSuiteID() || !key.verify() || !key.getLeafNode().verifyLifetime()
                 || Arrays.equals(key.getLeafNode().getEncryptionKey(), key.getInitKey())) {
             throw new IOException("Invalid MLS KeyPackage");
+        }
+        if (player != null && !player.equalsIgnoreCase(playerName(key.getLeafNode()))) {
+            throw new IOException("MLS credential does not match the verified contact");
         }
         return commit(Proposal.add(key));
     }
@@ -251,6 +271,32 @@ public final class MlsChat {
         return false;
     }
 
+    /** Routing labels from the verified group tree, excluding this client. */
+    public List<String> relayRecipients() throws IOException {
+        var current = requireGroup();
+        var tree = current.getTree();
+        var names = new HashSet<String>();
+        var recipients = new ArrayList<String>();
+        for (int i = 0; i < tree.getSize().leafCount(); i++) {
+            LeafNode leaf = tree.getLeafNode(new LeafIndex(i));
+            if (leaf == null) continue;
+            String name = playerName(leaf);
+            if (name == null || !names.add(name.toLowerCase(Locale.ROOT))) {
+                throw new IOException("MLS group has missing or duplicate relay recipient names");
+            }
+            if (i != current.getIndex().value()) recipients.add(name);
+        }
+        return recipients;
+    }
+
+    private static String playerName(LeafNode leaf) {
+        if (leaf.getCredentialType() != CredentialType.basic) return null;
+        byte[] identity = leaf.getCredential().getIdentity();
+        if (identity.length < 1 || identity.length > 16) return null;
+        String name = new String(identity, StandardCharsets.US_ASCII);
+        return name.matches("[A-Za-z0-9_]{1,16}") ? name : null;
+    }
+
     public int memberCount() {
         var tree = requireGroup().getTree();
         int count = 0;
@@ -282,13 +328,16 @@ public final class MlsChat {
         pending = null;
     }
 
-    private Identity identity(MlsCipherSuite suite) throws Exception {
+    private Identity identity(MlsCipherSuite suite, String player) throws Exception {
+        if (player != null && !player.matches("[A-Za-z0-9_]{1,16}")) {
+            throw new IOException("Expected a Minecraft player name");
+        }
         var signing = suite.generateSignatureKeyPair();
         byte[] secret = suite.serializeSignaturePrivateKey(signing.getPrivate());
         byte[] publicKey = suite.serializeSignaturePublicKey(signing.getPublic());
         var encryption = suite.getHPKE().generatePrivateKey();
         var leaf = new LeafNode(suite, suite.getHPKE().serializePublicKey(encryption.getPublic()), publicKey,
-                Credential.forBasic(publicKey), capabilities(suite), enrollmentLifetime(), List.of(), secret);
+                Credential.forBasic(player == null ? publicKey : player.getBytes(StandardCharsets.US_ASCII)), capabilities(suite), enrollmentLifetime(), List.of(), secret);
         return new Identity(encryption, secret, leaf);
     }
 

@@ -28,13 +28,15 @@ class MlsInvitesTest {
                 assertTrue(line.length() <= 256, "Initial invitation must fit the existing version-2 codec");
                 clients.get(target).transport.receiveRelayFragment(client.name, line);
             });
-            client.transport.setControlRelay((target, line) ->
-                    clients.get(target).transport.receiveControlFragment(client.name, line));
+            client.transport.setLargeRelay((target, line) -> {
+                client.relayTargets.add(target);
+                clients.get(target).transport.receiveLargeRelayFragment(client.name, line);
+            });
         }
         alice.pin(bob);
         alice.pin(carol);
         carol.pin(alice);
-        alice.mls.create();
+        alice.mls.create(alice.name);
 
         alice.invites.invite(bob.name);
         alice.transport.tick();
@@ -58,9 +60,21 @@ class MlsInvitesTest {
         carol.invites.accept(alice.name);
         carol.transport.tick();
         alice.transport.tick();
-        byte[] groupMessage = alice.mls.encrypt("three members");
-        assertEquals("three members", bob.mls.decrypt(groupMessage));
-        assertEquals("three members", carol.mls.decrypt(groupMessage));
+        alice.relayTargets.clear();
+        alice.invites.sendMessage("three members");
+        alice.transport.tick();
+        assertEquals(java.util.Set.of("Bob", "Carol"), java.util.Set.copyOf(alice.relayTargets));
+        assertTrue(alice.publicChat.isEmpty());
+        assertEquals(List.of("three members"), bob.groupMessages);
+        assertEquals(List.of("three members"), carol.groupMessages);
+
+        bob.relayTargets.clear();
+        bob.invites.sendMessage("from a member");
+        bob.transport.tick();
+        assertEquals(java.util.Set.of("Alice", "Carol"), java.util.Set.copyOf(bob.relayTargets));
+        assertTrue(bob.publicChat.isEmpty());
+        assertEquals(List.of("from a member"), alice.groupMessages);
+        assertEquals(List.of("three members", "from a member"), carol.groupMessages);
 
         bob.pin(carol);
         carol.pin(bob);
@@ -76,13 +90,33 @@ class MlsInvitesTest {
         alice.transport.tick();
         assertFalse(bob.mls.active());
         assertEquals("group_left", bob.notices.getLast());
-        assertEquals("after removal", carol.mls.decrypt(alice.mls.encrypt("after removal")));
+        alice.relayTargets.clear();
+        alice.invites.sendMessage("after removal");
+        alice.transport.tick();
+        assertEquals(java.util.Set.of("Carol"), java.util.Set.copyOf(alice.relayTargets));
+        assertEquals(List.of("three members"), bob.groupMessages);
+        assertEquals("after removal", carol.groupMessages.getLast());
+
+        alice.transport.setRelay(() -> false, (target, line) -> fail("Unavailable relay was used"));
+        alice.invites.sendMessage("fallback");
+        alice.transport.tick();
+        assertEquals(1, alice.publicChat.size());
+    }
+
+    @Test
+    void rejectsAnInviteeCredentialClaimingAnotherPlayerName() throws Exception {
+        var group = new MlsChat();
+        group.create("Alice");
+        byte[] keyPackage = new MlsChat().keyPackage("Carol");
+
+        assertThrows(java.io.IOException.class, () -> group.addInvited(keyPackage, "Bob"));
+        assertEquals(1, group.memberCount());
     }
 
     @Test
     void neverFallsBackToPublicChatForInvitations() throws Exception {
         Client alice = new Client("Alice");
-        alice.mls.create();
+        alice.mls.create(alice.name);
         assertThrows(Exception.class, () -> alice.invites.invite("Bob"));
         assertTrue(alice.notices.isEmpty());
         assertFalse(alice.invites.managed());
@@ -95,6 +129,9 @@ class MlsInvitesTest {
         private final OpenPgp pgp;
         private final MlsChat mls = new MlsChat();
         private final List<String> notices = new ArrayList<>();
+        private final List<String> relayTargets = new ArrayList<>();
+        private final List<String> groupMessages = new ArrayList<>();
+        private final List<String> publicChat = new ArrayList<>();
         private final ChatTransport transport;
         private final MlsInvites invites;
 
@@ -103,8 +140,8 @@ class MlsInvitesTest {
             account = root.resolve(name);
             pgp = new OpenPgp(account, name);
             fingerprint = pgp.exportKey();
-            transport = new ChatTransport(() -> this, line -> fail("Unexpected public chat"), new byte[32],
-                    (sender, packet) -> fail(), (sender, packet) -> fail());
+            transport = new ChatTransport(() -> this, publicChat::add, new byte[32],
+                    (sender, packet) -> fail(), (sender, packet) -> groupMessages.add(mls.decrypt(packet)));
             transport.setRelay(() -> true, (target, line) -> fail("Unexpected ordinary relay payload"));
             invites = new MlsInvites(name, mls, pgp, transport, (key, args) -> notices.add(key));
             transport.setControlReceiver(invites::receive);
