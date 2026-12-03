@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "Mensaje cifrado en cola para %s.%s",
   "text.krypt04mcg.chat.key_verified": "Huella de %s verificada.",
   "text.krypt04mcg.chat.group_wait": "Conéctate a un servidor y espera a que se vacíe la cola de envío.",
+  "text.krypt04mcg.chat.group_inactive": "No hay un grupo MLS activo. Crea un grupo o acepta una invitación.",
   "text.krypt04mcg.chat.group_left": "Se borró el estado local del grupo MLS.",
   "text.krypt04mcg.chat.group_status": "Época MLS: %s, miembros: %s, tu índice: %s",
   "text.krypt04mcg.chat.failed": "Falló la operación del chat cifrado. Consulta el registro del cliente.",

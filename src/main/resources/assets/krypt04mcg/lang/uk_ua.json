@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "Зашифроване повідомлення поставлено в чергу для %s.%s",
   "text.krypt04mcg.chat.key_verified": "Відбиток для %s перевірено.",
   "text.krypt04mcg.chat.group_wait": "Під’єднайтеся до сервера й дочекайтеся спорожнення черги надсилання.",
+  "text.krypt04mcg.chat.group_inactive": "Немає активної групи MLS. Створіть групу або прийміть запрошення.",
   "text.krypt04mcg.chat.group_left": "Локальний стан групи MLS очищено.",
   "text.krypt04mcg.chat.group_status": "Епоха MLS: %s, учасники: %s, ваш індекс: %s",
   "text.krypt04mcg.chat.failed": "Операція зашифрованого чату не вдалася. Перевірте журнал клієнта.",

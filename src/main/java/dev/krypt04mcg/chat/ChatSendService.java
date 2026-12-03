@@ -77,12 +77,19 @@ public final class ChatSendService {
     }
 
     public boolean send(String target, String text) {
-        if (target.equals("#" + GROUP) && !transport.readyForGroupSend()) {
-            notice.show("group_wait");
-            return false;
+        boolean group = target.equals("#" + GROUP);
+        if (group) {
+            if (!mls.active()) {
+                notice.show("group_inactive");
+                return false;
+            }
+            if (!transport.readyForGroupSend()) {
+                notice.show("group_wait");
+                return false;
+            }
         }
         return run(() -> {
-            if (target.equals("#" + GROUP)) {
+            if (group) {
                 invites.sendMessage(text);
                 history.outgoingGroup(GROUP, text);
             } else {
@@ -157,6 +164,10 @@ public final class ChatSendService {
     }
 
     public int showGroup() {
+        if (!mls.active()) {
+            notice.show("group_inactive");
+            return 1;
+        }
         return run(this::showGroupStatus);
     }
 

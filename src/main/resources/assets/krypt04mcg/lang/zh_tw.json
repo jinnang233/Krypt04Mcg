@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "加密訊息已排隊，目標：%s。%s",
   "text.krypt04mcg.chat.key_verified": "已驗證 %s 的指紋。",
   "text.krypt04mcg.chat.group_wait": "請連線至伺服器，並等待傳送佇列處理完畢。",
+  "text.krypt04mcg.chat.group_inactive": "目前沒有啟用中的 MLS 群組。請建立群組或接受邀請。",
   "text.krypt04mcg.chat.group_left": "已清除本機 MLS 群組狀態。",
   "text.krypt04mcg.chat.group_status": "MLS 輪次 %s · 成員編號：%s · 你的編號：%s",
   "text.krypt04mcg.chat.failed": "加密聊天操作失敗，請查看客戶端記錄。",

@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "Krypterat meddelande köat för %s.%s",
   "text.krypt04mcg.chat.key_verified": "Verifierade fingeravtrycket för %s.",
   "text.krypt04mcg.chat.group_wait": "Anslut till en server och vänta tills sändningskön är tom.",
+  "text.krypt04mcg.chat.group_inactive": "Ingen aktiv MLS-grupp. Skapa en grupp eller acceptera en inbjudan.",
   "text.krypt04mcg.chat.group_left": "Lokalt MLS-grupptillstånd rensat.",
   "text.krypt04mcg.chat.group_status": "MLS-epok: %s, medlemmar: %s, ditt index: %s",
   "text.krypt04mcg.chat.failed": "Åtgärden i den krypterade chatten misslyckades. Kontrollera klientloggen.",

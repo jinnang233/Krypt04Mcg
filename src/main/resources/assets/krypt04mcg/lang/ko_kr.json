@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "%s에게 보낼 암호화 메시지가 대기열에 추가되었습니다.%s",
   "text.krypt04mcg.chat.key_verified": "%s의 지문을 검증했습니다.",
   "text.krypt04mcg.chat.group_wait": "서버에 연결한 뒤 전송 대기열이 비워질 때까지 기다리세요.",
+  "text.krypt04mcg.chat.group_inactive": "활성 MLS 그룹이 없습니다. 그룹을 만들거나 초대를 수락하세요.",
   "text.krypt04mcg.chat.group_left": "로컬 MLS 그룹 상태를 지웠습니다.",
   "text.krypt04mcg.chat.group_status": "MLS 에포크: %s, 멤버: %s, 내 인덱스: %s",
   "text.krypt04mcg.chat.failed": "암호화 채팅 작업에 실패했습니다. 클라이언트 로그를 확인하세요.",

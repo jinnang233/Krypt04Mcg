@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "Đã đưa tin nhắn mã hóa vào hàng chờ cho %s.%s",
   "text.krypt04mcg.chat.key_verified": "Đã xác minh dấu vân tay cho %s.",
   "text.krypt04mcg.chat.group_wait": "Kết nối với máy chủ và đợi hàng đợi gửi được xử lý xong.",
+  "text.krypt04mcg.chat.group_inactive": "Không có nhóm MLS đang hoạt động. Hãy tạo nhóm hoặc chấp nhận lời mời.",
   "text.krypt04mcg.chat.group_left": "Đã xóa trạng thái nhóm MLS cục bộ.",
   "text.krypt04mcg.chat.group_status": "Kỷ nguyên MLS: %s, thành viên: %s, chỉ số của bạn: %s",
   "text.krypt04mcg.chat.failed": "Thao tác trò chuyện mã hóa thất bại. Hãy kiểm tra nhật ký máy khách.",

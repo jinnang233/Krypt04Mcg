@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "%s के लिए एन्क्रिप्टेड संदेश कतार में रखा गया।%s",
   "text.krypt04mcg.chat.key_verified": "%s के लिए फ़िंगरप्रिंट सत्यापित किया गया।",
   "text.krypt04mcg.chat.group_wait": "सर्वर से जुड़ें और संदेश भेजने की कतार खाली होने तक प्रतीक्षा करें।",
+  "text.krypt04mcg.chat.group_inactive": "कोई सक्रिय MLS समूह नहीं है। समूह बनाएँ या आमंत्रण स्वीकार करें।",
   "text.krypt04mcg.chat.group_left": "स्थानीय MLS समूह स्थिति मिटा दी गई।",
   "text.krypt04mcg.chat.group_status": "MLS युग: %s, सदस्य: %s, आपका सूचकांक: %s",
   "text.krypt04mcg.chat.failed": "एन्क्रिप्टेड चैट कार्रवाई विफल रही। क्लाइंट लॉग देखें।",

@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "Encrypted message queued for %s.%s",
   "text.krypt04mcg.chat.key_verified": "Verified fingerprint for %s.",
   "text.krypt04mcg.chat.group_wait": "Connect to a server and wait for the send queue to finish.",
+  "text.krypt04mcg.chat.group_inactive": "No active MLS group. Create a group or accept an invitation.",
   "text.krypt04mcg.chat.group_left": "Cleared local MLS group state.",
   "text.krypt04mcg.chat.group_status": "MLS epoch %s · Members: %s · Your index: %s",
   "text.krypt04mcg.chat.failed": "Encrypted chat operation failed. See the client log.",

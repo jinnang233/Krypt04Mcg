@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "Zaszyfrowaną wiadomość dodano do kolejki dla gracza %s.%s",
   "text.krypt04mcg.chat.key_verified": "Zweryfikowano odcisk palca gracza %s.",
   "text.krypt04mcg.chat.group_wait": "Połącz się z serwerem i zaczekaj, aż kolejka wysyłania się opróżni.",
+  "text.krypt04mcg.chat.group_inactive": "Brak aktywnej grupy MLS. Utwórz grupę lub przyjmij zaproszenie.",
   "text.krypt04mcg.chat.group_left": "Wyczyszczono lokalny stan grupy MLS.",
   "text.krypt04mcg.chat.group_status": "Epoka MLS: %s, członkowie: %s, twój indeks: %s",
   "text.krypt04mcg.chat.failed": "Operacja szyfrowanego czatu nie powiodła się. Sprawdź dziennik klienta.",

@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "Šifrovaná zpráva zařazena do fronty pro %s.%s",
   "text.krypt04mcg.chat.key_verified": "Otisk pro %s ověřen.",
   "text.krypt04mcg.chat.group_wait": "Připojte se k serveru a počkejte na vyprázdnění fronty zpráv.",
+  "text.krypt04mcg.chat.group_inactive": "Žádná aktivní skupina MLS. Vytvořte skupinu nebo přijměte pozvánku.",
   "text.krypt04mcg.chat.group_left": "Místní stav skupiny MLS byl vymazán.",
   "text.krypt04mcg.chat.group_status": "Epocha MLS: %s, členové: %s, váš index: %s",
   "text.krypt04mcg.chat.failed": "Operace šifrovaného chatu se nezdařila. Zkontrolujte protokol klienta.",

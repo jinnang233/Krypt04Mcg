@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "Message chiffré en attente pour %s.%s",
   "text.krypt04mcg.chat.key_verified": "Empreinte de %s vérifiée.",
   "text.krypt04mcg.chat.group_wait": "Connectez-vous à un serveur et attendez la fin de la file d’envoi.",
+  "text.krypt04mcg.chat.group_inactive": "Aucun groupe MLS actif. Créez un groupe ou acceptez une invitation.",
   "text.krypt04mcg.chat.group_left": "État local du groupe MLS effacé.",
   "text.krypt04mcg.chat.group_status": "Époque MLS : %s, membres : %s, votre indice : %s",
   "text.krypt04mcg.chat.failed": "L’opération de discussion chiffrée a échoué. Consultez le journal du client.",

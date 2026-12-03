@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "%s への暗号化メッセージを送信待ちに追加しました。%s",
   "text.krypt04mcg.chat.key_verified": "%s の指紋を検証しました。",
   "text.krypt04mcg.chat.group_wait": "サーバーに接続し、送信キューの処理が終わるまでお待ちください。",
+  "text.krypt04mcg.chat.group_inactive": "有効な MLS グループがありません。グループを作成するか、招待を承諾してください。",
   "text.krypt04mcg.chat.group_left": "ローカルの MLS グループ状態を消去しました。",
   "text.krypt04mcg.chat.group_status": "MLS エポック: %s、メンバー: %s、自分のインデックス: %s",
   "text.krypt04mcg.chat.failed": "暗号化チャットの操作に失敗しました。クライアントログを確認してください。",

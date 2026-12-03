@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "Κρυπτογραφημένο μήνυμα μπήκε σε ουρά για %s.%s",
   "text.krypt04mcg.chat.key_verified": "Το αποτύπωμα για %s επαληθεύτηκε.",
   "text.krypt04mcg.chat.group_wait": "Συνδεθείτε στον διακομιστή και περιμένετε να αδειάσει η ουρά αποστολής.",
+  "text.krypt04mcg.chat.group_inactive": "Δεν υπάρχει ενεργή ομάδα MLS. Δημιουργήστε ομάδα ή αποδεχτείτε μια πρόσκληση.",
   "text.krypt04mcg.chat.group_left": "Η τοπική κατάσταση της ομάδας MLS διαγράφηκε.",
   "text.krypt04mcg.chat.group_status": "Εποχή MLS: %s, μέλη: %s, ο δείκτης σας: %s",
   "text.krypt04mcg.chat.failed": "Η λειτουργία κρυπτογραφημένης συνομιλίας απέτυχε. Ελέγξτε το αρχείο καταγραφής του πελάτη.",

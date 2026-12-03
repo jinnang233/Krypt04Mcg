@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "Verschlüsselte Nachricht für %s eingereiht.%s",
   "text.krypt04mcg.chat.key_verified": "Fingerabdruck für %s verifiziert.",
   "text.krypt04mcg.chat.group_wait": "Verbinde dich mit einem Server und warte, bis die Sendewarteschlange leer ist.",
+  "text.krypt04mcg.chat.group_inactive": "Keine aktive MLS-Gruppe. Erstelle eine Gruppe oder nimm eine Einladung an.",
   "text.krypt04mcg.chat.group_left": "Lokaler MLS-Gruppenstatus gelöscht.",
   "text.krypt04mcg.chat.group_status": "MLS-Epoche: %s, Mitglieder: %s, dein Index: %s",
   "text.krypt04mcg.chat.failed": "Verschlüsselte Chataktion fehlgeschlagen. Prüfe das Clientprotokoll.",

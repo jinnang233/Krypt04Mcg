@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "تمت إضافة رسالة مشفّرة إلى قائمة الانتظار لإرسالها إلى %s.%s",
   "text.krypt04mcg.chat.key_verified": "تم التحقق من بصمة اللاعب %s.",
   "text.krypt04mcg.chat.group_wait": "اتصل بالخادم وانتظر انتهاء طابور الإرسال.",
+  "text.krypt04mcg.chat.group_inactive": "لا توجد مجموعة MLS نشطة. أنشئ مجموعة أو اقبل دعوة.",
   "text.krypt04mcg.chat.group_left": "مُسحت حالة مجموعة MLS المحلية.",
   "text.krypt04mcg.chat.group_status": "حقبة MLS: %s، الأعضاء: %s، رقم عضويتك: %s",
   "text.krypt04mcg.chat.failed": "تعذرت عملية الدردشة المشفرة. راجع سجل العميل.",

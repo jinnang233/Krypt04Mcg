@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "Mensagem criptografada enfileirada para %s.%s",
   "text.krypt04mcg.chat.key_verified": "Impressão digital de %s verificada.",
   "text.krypt04mcg.chat.group_wait": "Conecte-se a um servidor e aguarde até a fila de envio esvaziar.",
+  "text.krypt04mcg.chat.group_inactive": "Nenhum grupo MLS ativo. Crie um grupo ou aceite um convite.",
   "text.krypt04mcg.chat.group_left": "O estado local do grupo MLS foi apagado.",
   "text.krypt04mcg.chat.group_status": "Época MLS: %s, membros: %s, seu índice: %s",
   "text.krypt04mcg.chat.failed": "A operação de bate-papo criptografado falhou. Consulte o log do cliente.",

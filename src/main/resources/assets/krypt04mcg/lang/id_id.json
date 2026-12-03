@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "Pesan terenkripsi dimasukkan ke antrean untuk %s.%s",
   "text.krypt04mcg.chat.key_verified": "Sidik jari untuk %s telah diverifikasi.",
   "text.krypt04mcg.chat.group_wait": "Hubungkan ke server dan tunggu sampai antrean pengiriman kosong.",
+  "text.krypt04mcg.chat.group_inactive": "Tidak ada grup MLS aktif. Buat grup atau terima undangan.",
   "text.krypt04mcg.chat.group_left": "Status grup MLS lokal telah dihapus.",
   "text.krypt04mcg.chat.group_status": "Epoch MLS: %s, anggota: %s, indeks Anda: %s",
   "text.krypt04mcg.chat.failed": "Operasi obrolan terenkripsi gagal. Periksa log klien.",

@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "Messaggio crittografato in coda per %s.%s",
   "text.krypt04mcg.chat.key_verified": "Impronta digitale di %s verificata.",
   "text.krypt04mcg.chat.group_wait": "Connettiti a un server e attendi che si svuoti la coda di invio.",
+  "text.krypt04mcg.chat.group_inactive": "Nessun gruppo MLS attivo. Crea un gruppo o accetta un invito.",
   "text.krypt04mcg.chat.group_left": "Stato locale del gruppo MLS cancellato.",
   "text.krypt04mcg.chat.group_status": "Epoca MLS: %s, membri: %s, il tuo indice: %s",
   "text.krypt04mcg.chat.failed": "Operazione di chat cifrata non riuscita. Consulta il registro del client.",

@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "加密消息已排队，目标：%s。%s",
   "text.krypt04mcg.chat.key_verified": "已验证 %s 的指纹。",
   "text.krypt04mcg.chat.group_wait": "请连接服务器，并等待发送队列处理完毕。",
+  "text.krypt04mcg.chat.group_inactive": "当前没有活跃的 MLS 群组。请创建群组或接受邀请。",
   "text.krypt04mcg.chat.group_left": "已清除本地 MLS 群组状态。",
   "text.krypt04mcg.chat.group_status": "MLS 轮次 %s · 成员编号：%s · 你的编号：%s",
   "text.krypt04mcg.chat.failed": "加密聊天操作失败，请查看客户端日志。",

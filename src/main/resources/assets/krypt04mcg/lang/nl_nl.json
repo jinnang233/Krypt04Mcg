@@ -15,6 +15,7 @@
   "text.krypt04mcg.chat.queued": "Versleuteld bericht in de wachtrij geplaatst voor %s.%s",
   "text.krypt04mcg.chat.key_verified": "Vingerafdruk voor %s geverifieerd.",
   "text.krypt04mcg.chat.group_wait": "Maak verbinding met een server en wacht tot de verzendwachtrij leeg is.",
+  "text.krypt04mcg.chat.group_inactive": "Geen actieve MLS-groep. Maak een groep aan of accepteer een uitnodiging.",
   "text.krypt04mcg.chat.group_left": "Lokale MLS-groepsstatus gewist.",
   "text.krypt04mcg.chat.group_status": "MLS-epoch: %s, leden: %s, jouw index: %s",
   "text.krypt04mcg.chat.failed": "Bewerking voor versleutelde chat mislukt. Raadpleeg het clientlogboek.",
