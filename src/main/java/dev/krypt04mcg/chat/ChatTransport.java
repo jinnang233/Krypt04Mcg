@@ -144,21 +144,23 @@ public final class ChatTransport {
             updateEchoCache();
             return recentSends.containsKey(fragment);
         }
-        return accept(sender, fragment);
+        accept(sender, fragment);
+        // Chat events decide visibility per line, before a multipart envelope can be verified.
+        return true;
     }
 
-    private boolean accept(String sender, Fragment fragment) {
+    private void accept(String sender, Fragment fragment) {
         byte[] packet = incoming.accept(sender.toLowerCase(java.util.Locale.ROOT), fragment);
-        if (packet == null || packet.length <= NONCE + TAG + HEADER) return false;
+        if (packet == null || packet.length <= NONCE + TAG + HEADER) return;
         ByteBuffer plain;
         try {
             byte[] nonce = java.util.Arrays.copyOf(packet, NONCE);
             plain = ByteBuffer.wrap(cipher(Cipher.DECRYPT_MODE, nonce)
                     .doFinal(packet, NONCE, packet.length - NONCE));
         } catch (GeneralSecurityException rejected) {
-            return false;
+            return;
         }
-        if (plain.getInt() != MAGIC) return false;
+        if (plain.getInt() != MAGIC) return;
         int id = Byte.toUnsignedInt(plain.get());
         byte[] protocol = new byte[plain.remaining()];
         plain.get(protocol);
@@ -167,7 +169,6 @@ public final class ChatTransport {
         } catch (Exception rejected) {
             // Public-key traffic commonly belongs to other players. Never log arbitrary input.
         }
-        return true;
     }
 
     public boolean receiveDisplayedChat(String displayed, String localPlayer) {

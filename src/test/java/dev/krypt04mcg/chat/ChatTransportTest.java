@@ -88,9 +88,10 @@ class ChatTransportTest {
             } else {
                 hidden = receiver.receiveDisplayedChat("Alice: " + line, "Bob");
             }
-            assertEquals(i == wire.size() - 1, hidden);
+            assertTrue(hidden, "Every fragment must be hidden before the chat HUD renders");
         }
-        assertFalse(receiver.receiveDisplayedChat("<Alice> " + "0".repeat(32) + " 00 01 " + "A".repeat(48), "Bob"));
+        assertFalse(receiver.receiveDisplayedChat("<Alice> " + "0".repeat(32) + " 01 01 AAAA", "Bob"));
+        assertTrue(receiver.receiveDisplayedChat("<Alice> " + "0".repeat(32) + " 00 01 " + "A".repeat(48), "Bob"));
         assertEquals(java.util.List.of("Alice"), delivered);
         clock.addAndGet(java.time.Duration.ofMinutes(2).toNanos());
         assertFalse(sender.receiveDisplayedChat("<Alice> " + wire.getFirst(), "Alice"));
