@@ -30,6 +30,14 @@ Direct OpenPGP chat now selects the existing unicast `krypt04mcg:chat_fragment` 
 
 All 45 shared tests passed, including route selection, reassembly and loss of relay mid-batch. Both loader builds still stop on dependency resolution before compiling these adapters. Actual Vanilla fallback, relay negotiation, and cross-loader delivery are pending. Validate each with two clients and a third non-recipient on the relay server. Start in-game MLS enrollment only after validating the transport. Any future relay plugin changes belong on that repository's own `v2` branch.
 
+## In-game MLS enrollment
+
+The remote `checkpoint/pre-mls-invite` tag contains the same tree as `63ab3ba` and uses a dedicated snapshot commit marked `[skip ci]`. The Actions run query for the tagged commit returned no runs.
+
+The operator creates a group and invites a mutually pinned OpenPGP contact. The invitee explicitly accepts. `MlsInvites` uses one pending invitation per direction, five-minute IDs and OpenPGP recipient binding to exchange standard KeyPackage, Welcome and Commit bytes. Only the operator accepted at join can deliver automatic Commits. The old file workflow remains available for manually managed groups. Ordinary public chat cannot carry enrollment. First contact fits legacy version-2 relay fragments. Later control messages use larger bounded version-3 fragments on the same relay channel. The existing plugin source accepts the format and was not edited.
+
+47 shared tests pass, including a three-client simulated relay test with real OpenPGP and MLS, unpinned inviter rejection, explicit acceptance, unauthorized member Commit rejection and removal. Language CI passes for all 24 locales. Fabric Loom 1.19.2 remains unresolved. NeoForge's NeoForm Runtime download still returns HTTP 403. The loader events, clickable invitation, live relay and real cross-loader game are unverified. On a working build environment, start with two clients, then add a third and remove a member. Simulate a missed Commit before planning recovery. Relay submission has no delivery receipt. Restart and disconnect still clear the MLS state. Authenticated display names and durable state remain separate work.
+
 ## Pending
 
 Both Gradle builds were attempted. Fabric stops before compilation while resolving Fabric Loom 1.19.2. NeoForge stops at `createMinecraftArtifacts` resolving `neoform-runtime:2.0.31`. The cloud proxy returned HTTP 403 for the relevant dependency hosts. Loader compilation, dependency embedding, the NeoForge-specific Cloth Config test, Windows storage and real cross-loader Minecraft traffic are unverified. The environment onboarding draft already includes the necessary additional domains. No production-readiness or audit claim is made.

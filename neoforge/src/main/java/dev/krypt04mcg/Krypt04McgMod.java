@@ -54,8 +54,11 @@ public final class Krypt04McgMod {
                 .playBidirectional(ChatFragmentPayload.TYPE, ChatFragmentPayload.CODEC, (payload, context) -> {}));
         modBus.addListener((RegisterClientPayloadHandlersEvent event) ->
                 event.register(ChatFragmentPayload.TYPE, (payload, context) -> context.enqueueWork(() -> {
-                    if (chat != null && payload.version() == ChatFragmentPayload.VERSION) {
-                        chat.transport().receive(payload.peer(), payload.fragment());
+                    if (chat == null) return;
+                    if (payload.version() == ChatFragmentPayload.VERSION) {
+                        chat.transport().receiveRelayFragment(payload.peer(), payload.fragment());
+                    } else if (payload.version() == ChatFragmentPayload.CONTROL_VERSION) {
+                        chat.transport().receiveControlFragment(payload.peer(), payload.fragment());
                     }
                 })));
         modBus.addListener((RegisterGuiLayersEvent event) -> event.registerAboveAll(
@@ -116,6 +119,8 @@ public final class Krypt04McgMod {
                 return connection != null && NetworkRegistry.hasChannel(connection, ChatFragmentPayload.TYPE.id());
             }, (target, line) -> ClientPacketDistributor.sendToServer(
                     new ChatFragmentPayload(target, line, ChatFragmentPayload.VERSION)));
+            chat.transport().setControlRelay((target, line) -> ClientPacketDistributor.sendToServer(
+                    new ChatFragmentPayload(target, line, ChatFragmentPayload.CONTROL_VERSION)));
             hud = new TransferProgressHud(progress, config);
             OptionalClothConfig.registerSaveListener(updated -> {
                 ClientMessages.setMessagePrefix(updated.messagePrefix);
@@ -163,7 +168,15 @@ public final class Krypt04McgMod {
     }
 
     private void showChatNotice(String key, Object... arguments) {
-        system(Component.translatable("text.krypt04mcg.chat." + key, arguments));
+        var message = Component.translatable("text.krypt04mcg.chat." + key, arguments);
+        if ("invite_received".equals(key)) {
+            String command = "/k04m mls accept " + arguments[0];
+            message.append(" ").append(Component.literal(command).withStyle(style -> style
+                    .withColor(ChatFormatting.AQUA)
+                    .withUnderlined(true)
+                    .withClickEvent(new ClickEvent.RunCommand(command))));
+        }
+        system(message);
     }
 
     private void showCopyableExport(String hash, Path path) {

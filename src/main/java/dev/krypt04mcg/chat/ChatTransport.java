@@ -13,7 +13,9 @@ import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -33,7 +35,11 @@ public final class ChatTransport {
     public static final int MAX_MESSAGE_BYTES = ChatTransferLimits.MAX_PACKET_BYTES - HEADER - NONCE - TAG;
     private final SecureRandom random = new SecureRandom();
     private final FragmentService fragments = new FragmentService();
+    public static final int MAX_RELAY_MESSAGE_BYTES = ChatTransferLimits.MAX_RELAY_PACKET_BYTES - HEADER - NONCE - TAG;
+    private final FragmentService relayFragments = new FragmentService(
+            ChatTransferLimits.MAX_RELAY_LINE_LENGTH, ChatTransferLimits.MAX_RELAY_PACKET_BYTES);
     private final FragmentReassembler incoming;
+    private final FragmentReassembler incomingRelay;
     private final FragmentSendQueue outgoing;
     private final Consumer<String> chat;
     private final Supplier<?> connection;
@@ -44,6 +50,8 @@ public final class ChatTransport {
     private SecretKeySpec key;
     private BooleanSupplier relayAvailable = () -> false;
     private BiConsumer<String, String> relaySender;
+    private BiConsumer<String, String> controlSender;
+    private Krypt04McgApi.Provider controlReceiver;
 
     public ChatTransport(Supplier<?> connection, Consumer<String> chat, byte[] key,
                          Krypt04McgApi.Provider openPgp, Krypt04McgApi.Provider mls) {
@@ -57,6 +65,7 @@ public final class ChatTransport {
         this.connection = connection;
         this.clock = clock;
         incoming = new FragmentReassembler(clock);
+        incomingRelay = new FragmentReassembler(clock, ChatTransferLimits.MAX_RELAY_PACKET_BYTES);
         outgoing = new FragmentSendQueue(connection, clock);
         api = new Krypt04McgApi(this::send, openPgp, mls);
         setKey(key);
@@ -77,17 +86,65 @@ public final class ChatTransport {
         relaySender = sender;
     }
 
+    public void setControlRelay(BiConsumer<String, String> sender) {
+        controlSender = sender;
+    }
+
+    void setControlReceiver(Krypt04McgApi.Provider receiver) {
+        controlReceiver = receiver;
+    }
+
+    boolean controlRelayAvailable() {
+        return controlSender != null && relayAvailable.getAsBoolean();
+    }
+
+    void sendInvitation(String target, byte[] message) throws GeneralSecurityException {
+        if (!controlRelayAvailable()) throw new IllegalStateException("MLS invitations require the Minecraft relay");
+        // Keep the first contact within the version-2 codec limit. Larger version-3 packets
+        // are sent only after the invitee demonstrates support by accepting.
+        send(3, message, line -> sendRelay(target, line), false);
+    }
+
+    void sendControls(Map<String, byte[]> messages) throws GeneralSecurityException {
+        if (!controlRelayAvailable()) throw new IllegalStateException("MLS invitations require the Minecraft relay");
+        var submissions = new ArrayList<Runnable>();
+        for (var message : messages.entrySet()) {
+            for (String line : relayFragments.fragment(seal(3, message.getValue(), MAX_RELAY_MESSAGE_BYTES))) {
+                submissions.add(() -> {
+                    if (!controlRelayAvailable()) throw new IllegalStateException("The chat relay channel is no longer available");
+                    controlSender.accept(message.getKey(), line);
+                });
+            }
+        }
+        outgoing.enqueue(submissions, false);
+    }
+
+    public void receiveRelayFragment(String sender, String line) {
+        if (!validSender(sender)) return;
+        var fragment = fragments.parse(line);
+        if (fragment != null) accept(sender, fragment, incoming, true);
+    }
+
+    public void receiveControlFragment(String sender, String line) {
+        if (controlReceiver == null || !validSender(sender)) return;
+        var fragment = relayFragments.parse(line);
+        if (fragment == null) return;
+        accept(sender, fragment, incomingRelay, true);
+    }
+
     void sendDirect(int provider, String recipient, byte[] message) throws GeneralSecurityException {
         if (!relayAvailable.getAsBoolean()) {
             send(provider, message);
             return;
         }
-        send(provider, message, line -> {
-            if (!relayAvailable.getAsBoolean()) {
-                throw new IllegalStateException("The chat relay channel is no longer available");
-            }
-            relaySender.accept(recipient, line);
-        }, false);
+        send(provider, message, line -> sendRelay(recipient, line), false);
+    }
+
+    private void sendRelay(String recipient, String line) {
+        if (!relayAvailable.getAsBoolean()) {
+            throw new IllegalStateException("The chat relay channel is no longer available");
+        }
+        relaySender.accept(recipient, line);
     }
 
     private void send(int provider, byte[] message) throws GeneralSecurityException {
@@ -96,7 +153,11 @@ public final class ChatTransport {
 
     private void send(int provider, byte[] message, Consumer<String> route, boolean pacedChat)
             throws GeneralSecurityException {
-        if (message.length == 0 || message.length > MAX_MESSAGE_BYTES) {
+        outgoing.enqueue(fragments.fragment(seal(provider, message, MAX_MESSAGE_BYTES)), route, pacedChat);
+    }
+
+    private byte[] seal(int provider, byte[] message, int limit) throws GeneralSecurityException {
+        if (message.length == 0 || message.length > limit) {
             throw new IllegalArgumentException("Protocol message exceeds Minecraft transport limits");
         }
         byte[] nonce = new byte[NONCE];
@@ -104,8 +165,7 @@ public final class ChatTransport {
         byte[] plain = ByteBuffer.allocate(HEADER + message.length)
                 .putInt(MAGIC).put((byte) provider).put(message).array();
         byte[] sealed = cipher(Cipher.ENCRYPT_MODE, nonce).doFinal(plain);
-        byte[] packet = ByteBuffer.allocate(NONCE + sealed.length).put(nonce).put(sealed).array();
-        outgoing.enqueue(fragments.fragment(packet), route, pacedChat);
+        return ByteBuffer.allocate(NONCE + sealed.length).put(nonce).put(sealed).array();
     }
 
     private void sendLine(String line) {
@@ -131,7 +191,7 @@ public final class ChatTransport {
 
     /** Returns true when the client should suppress this transport fragment from chat. */
     public boolean receivePlayerChat(String sender, String body, String displayed, String localPlayer) {
-        if (sender == null || !sender.matches("[A-Za-z0-9_]{1,16}")) return false;
+        if (!validSender(sender)) return false;
         var fragment = fragments.parse(body);
         if (fragment == null && displayed != null && displayed.length() <= ChatTransferLimits.MAX_CHAT_MESSAGE_LENGTH + 19) {
             var match = DISPLAY_CHAT.matcher(displayed);
@@ -145,13 +205,13 @@ public final class ChatTransport {
             updateEchoCache();
             return recentSends.containsKey(fragment);
         }
-        accept(sender, fragment);
+        accept(sender, fragment, incoming, false);
         // Chat events decide visibility per line, before a multipart envelope can be verified.
         return true;
     }
 
-    private void accept(String sender, Fragment fragment) {
-        byte[] packet = incoming.accept(sender.toLowerCase(java.util.Locale.ROOT), fragment);
+    private void accept(String sender, Fragment fragment, FragmentReassembler reassembler, boolean relay) {
+        byte[] packet = reassembler.accept(sender.toLowerCase(java.util.Locale.ROOT), fragment);
         if (packet == null || packet.length <= NONCE + TAG + HEADER) return;
         ByteBuffer plain;
         try {
@@ -166,7 +226,11 @@ public final class ChatTransport {
         byte[] protocol = new byte[plain.remaining()];
         plain.get(protocol);
         try {
-            api.receive(id, sender, protocol);
+            if (id == 3 && relay && controlReceiver != null) {
+                controlReceiver.receive(sender, protocol);
+            } else if (reassembler == incoming) {
+                api.receive(id, sender, protocol);
+            }
         } catch (Exception rejected) {
             // Public-key traffic commonly belongs to other players. Never log arbitrary input.
         }
@@ -180,6 +244,10 @@ public final class ChatTransport {
         return receivePlayerChat(sender, match.group(3), null, localPlayer);
     }
 
+    private static boolean validSender(String sender) {
+        return sender != null && sender.matches("[A-Za-z0-9_]{1,16}");
+    }
+
     private static String displaySender(java.util.regex.Matcher match) {
         return match.group(1) == null ? match.group(2) : match.group(1);
     }
@@ -191,6 +259,7 @@ public final class ChatTransport {
     public void tick() {
         updateEchoCache();
         incoming.expire();
+        incomingRelay.expire();
         outgoing.tick();
     }
 
@@ -201,6 +270,7 @@ public final class ChatTransport {
 
     public void clear() {
         incoming.clear();
+        incomingRelay.clear();
         outgoing.clear();
     }
 

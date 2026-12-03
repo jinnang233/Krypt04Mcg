@@ -18,10 +18,16 @@ public final class FragmentReassembler {
     private static final int MAX_PER_SENDER = 4;
     private final Map<Source, Partial> partials = new HashMap<>();
     private final LongSupplier clock;
+    private final int maxPacketBytes;
     private Consumer<TransferProgressTracker.Update> progress = update -> {};
 
     public FragmentReassembler(LongSupplier clock) {
+        this(clock, ChatTransferLimits.MAX_PACKET_BYTES);
+    }
+
+    public FragmentReassembler(LongSupplier clock, int maxPacketBytes) {
         this.clock = clock;
+        this.maxPacketBytes = maxPacketBytes;
     }
 
     public void setProgressListener(Consumer<TransferProgressTracker.Update> progress) {
@@ -39,6 +45,13 @@ public final class FragmentReassembler {
             partials.put(source, partial);
         }
         if (fragment.total() != partial.parts.length || partial.parts[fragment.index()] != null) return null;
+        int encodedLength = partial.encodedLength + fragment.payload().length();
+        if (encodedLength > (maxPacketBytes * 4 + 2) / 3) {
+            partials.remove(source);
+            report(source, partial, Status.FAILED);
+            return null;
+        }
+        partial.encodedLength = encodedLength;
         partial.parts[fragment.index()] = fragment.payload();
         if (++partial.received < fragment.total()) {
             report(source, partial, Status.TRANSFERRING);
@@ -53,7 +66,7 @@ public final class FragmentReassembler {
             report(source, partial, Status.FAILED);
             return null;
         }
-        if (result.length > ChatTransferLimits.MAX_PACKET_BYTES) {
+        if (result.length > maxPacketBytes) {
             report(source, partial, Status.FAILED);
             return null;
         }
@@ -89,6 +102,7 @@ public final class FragmentReassembler {
         final String[] parts;
         final long started;
         int received;
+        int encodedLength;
 
         Partial(int total, long started) {
             this.parts = new String[total];

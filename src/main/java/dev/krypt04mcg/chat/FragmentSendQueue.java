@@ -3,6 +3,7 @@ package dev.krypt04mcg.chat;
 import dev.krypt04mcg.fragment.ChatTransferLimits;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -35,6 +36,14 @@ final class FragmentSendQueue {
     }
 
     void enqueue(List<String> fragments, Consumer<String> sender, boolean pacedChat) {
+        var submissions = new ArrayList<Runnable>(fragments.size());
+        for (String fragment : fragments) {
+            submissions.add(() -> sender.accept(fragment));
+        }
+        enqueue(submissions, pacedChat);
+    }
+
+    void enqueue(List<Runnable> fragments, boolean pacedChat) {
         Object current = connection.get();
         discardStale(current);
         if (current == null) throw new IllegalStateException("Not connected to a server");
@@ -42,7 +51,6 @@ final class FragmentSendQueue {
             throw new IllegalStateException("Encrypted message send queue is full");
         }
         if (fragments.isEmpty()) return;
-        Objects.requireNonNull(sender);
         long now = clock.getAsLong();
         long chatFragments = pending.stream().filter(delivery -> delivery.batch.pacedChat).count();
         if (pacedChat) chatFragments += fragments.size();
@@ -52,9 +60,8 @@ final class FragmentSendQueue {
             throw new IllegalStateException("Encrypted chat queue would exceed its deadline");
         }
         Batch batch = new Batch(Long.toUnsignedString(++nextBatchId), fragments.size(), now, pacedChat);
-        for (String fragment : fragments) {
-            pending.addLast(new Delivery(current, sender,
-                    fragment, batch));
+        for (Runnable fragment : fragments) {
+            pending.addLast(new Delivery(current, fragment, batch));
         }
         report(batch, TransferProgressTracker.Status.QUEUED);
     }
@@ -80,7 +87,7 @@ final class FragmentSendQueue {
             if (now - delivery.batch.queuedAt >= DEADLINE) {
                 throw new IllegalStateException("Encrypted chat send deadline expired; send a new message");
             }
-            delivery.sender.accept(delivery.fragment);
+            delivery.send.run();
         } catch (RuntimeException e) {
             report(delivery.batch, TransferProgressTracker.Status.FAILED);
             cancelPending(delivery.batch);
@@ -129,5 +136,5 @@ final class FragmentSendQueue {
         }
     }
 
-    private record Delivery(Object connection, Consumer<String> sender, String fragment, Batch batch) {}
+    private record Delivery(Object connection, Runnable send, Batch batch) {}
 }

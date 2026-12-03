@@ -240,8 +240,21 @@ public final class OpenPgp {
 
     public byte[] encrypt(String recipient, String text) throws Exception {
         Algorithm current = currentAlgorithm();
+        return encryptMessage(recipient, textBytes(text, current.maxTextBytes()), current, ChatTransport.MAX_MESSAGE_BYTES);
+    }
+
+    public byte[] encryptControl(String recipient, byte[] payload) throws Exception {
+        if (payload.length == 0 || payload.length >= ChatTransport.MAX_RELAY_MESSAGE_BYTES) {
+            throw new IOException("MLS control message exceeds transport limit");
+        }
+        // NUL cannot occur in accepted chat text. The signed payload is bound to the control path.
+        byte[] message = new byte[payload.length + 1];
+        System.arraycopy(payload, 0, message, 1, payload.length);
+        return encryptMessage(recipient, message, currentAlgorithm(), ChatTransport.MAX_RELAY_MESSAGE_BYTES);
+    }
+
+    private byte[] encryptMessage(String recipient, byte[] message, Algorithm current, int limit) throws Exception {
         OpenPGPCertificate certificate = readCertificate(contactPath(recipient, current), current);
-        byte[] message = textBytes(text, current.maxTextBytes());
         Date validAt = keyValidityTime();
         var buffer = new ByteArrayOutputStream();
         var generator = pgp.signAndOrEncryptMessage()
@@ -267,13 +280,24 @@ public final class OpenPgp {
             output.write(message);
         }
         byte[] ciphertext = buffer.toByteArray();
-        if (ciphertext.length > ChatTransport.MAX_MESSAGE_BYTES) {
+        if (ciphertext.length > limit) {
             throw new IllegalArgumentException("Encrypted message exceeds transport limit");
         }
         return ciphertext;
     }
 
     public String decrypt(String sender, byte[] ciphertext) throws Exception {
+        return decryptMessage(sender, ciphertext, MAX_TEXT_BYTES, OpenPgp::decodeText);
+    }
+
+    public byte[] decryptControl(String sender, byte[] ciphertext) throws Exception {
+        return decryptMessage(sender, ciphertext, ChatTransport.MAX_RELAY_MESSAGE_BYTES, message -> {
+            if (message.length < 2 || message[0] != 0) return null;
+            return Arrays.copyOfRange(message, 1, message.length);
+        });
+    }
+
+    private <T> T decryptMessage(String sender, byte[] ciphertext, int limit, Plaintext<T> decode) throws Exception {
         Algorithm current = currentAlgorithm();
         Path contact = contactPath(sender, current);
         if (!Files.isRegularFile(contact, LinkOption.NOFOLLOW_LINKS)) return null;
@@ -294,11 +318,11 @@ public final class OpenPgp {
             input = processor.process(new ByteArrayInputStream(ciphertext));
         } catch (AssertionError error) {
             // bcpg 1.87 wraps its packet nesting limit exception in an AssertionError.
-            if (error.getCause() instanceof PGPException limit) throw limit;
+            if (error.getCause() instanceof PGPException nestingFailure) throw nestingFailure;
             throw error;
         }
-        byte[] message = input.readNBytes(MAX_TEXT_BYTES + 1);
-        if (message.length > MAX_TEXT_BYTES) return null;
+        byte[] message = input.readNBytes(limit + 1);
+        if (message.length > limit) return null;
         input.close(); // Finalize integrity and signature checks before releasing plaintext.
         var result = input.getResult();
         if (result.getDecryptionKey() == null || result.getDecryptionKey().getVersion() != 6
@@ -323,7 +347,8 @@ public final class OpenPgp {
                 String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                         .digest(signature.getSignature().getSignature()));
                 if (seen.containsKey(digest)) return null;
-                String text = decodeText(message);
+                T text = decode.read(message);
+                if (text == null) return null;
                 if (seen.size() >= REPLAY_ENTRIES) seen.pollFirstEntry();
                 seen.put(digest, now.plus(REPLAY_TTL));
                 saveReplayCache();
@@ -331,6 +356,11 @@ public final class OpenPgp {
             }
         }
         return null;
+    }
+
+    @FunctionalInterface
+    private interface Plaintext<T> {
+        T read(byte[] message) throws IOException;
     }
 
     // The high-level decryption result identifies only the recipient key used locally.

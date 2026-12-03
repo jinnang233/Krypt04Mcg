@@ -25,6 +25,7 @@ public final class ChatSendService {
     public static final String GROUP = "mls";
     private final OpenPgp pgp;
     private final MlsChat mls;
+    private final MlsInvites invites;
     private final ChatTransport transport;
     private final ChatConversationStore history;
     private final Krypt04McgConfig config;
@@ -43,6 +44,8 @@ public final class ChatSendService {
         mls = new MlsChat(config);
         history = new ChatConversationStore(root, () -> config.enableConversationHistory);
         transport = new ChatTransport(connection, sendChat, config.transportKey(), this::receivePgp, this::receiveMls);
+        invites = new MlsInvites(owner, mls, pgp, transport, notice);
+        transport.setControlReceiver((sender, packet) -> run(() -> invites.receive(sender, packet)));
         Krypt04McgApi.initialize(transport.api());
     }
 
@@ -51,6 +54,7 @@ public final class ChatSendService {
         updated.mlsAlgorithm();
         transport.setKey(updated.transportKey());
         if (mls.syncConfig()) {
+            invites.clear();
             history.clearGroup();
         }
     }
@@ -102,31 +106,49 @@ public final class ChatSendService {
     public int createGroup() {
         return run(() -> {
             mls.create();
+            invites.clear();
             showGroupStatus();
         });
     }
 
+    public int inviteMember(String player) {
+        return run(() -> invites.invite(player));
+    }
+
+    public int acceptInvite(String player) {
+        return run(() -> invites.accept(player));
+    }
+
+    private int manualMls(Action action) {
+        if (invites.managed()) {
+            notice.show("group_managed");
+            return 0;
+        }
+        return run(action);
+    }
+
     public int exportKeyPackage() {
-        return run(() -> writeMlsFile("keypackage.mls", mls.keyPackage()));
+        return manualMls(() -> writeMlsFile("keypackage.mls", mls.keyPackage()));
     }
 
     public int addMember(String hash) {
-        return run(() -> saveChange(mls.add(readMlsFile("keypackage.mls"), hash)));
+        return manualMls(() -> saveChange(mls.add(readMlsFile("keypackage.mls"), hash)));
     }
 
     public int removeMember(int leaf) {
+        if (invites.managed()) return run(() -> invites.remove(leaf));
         return run(() -> saveChange(mls.remove(leaf)));
     }
 
     public int joinGroup(String hash) {
-        return run(() -> {
+        return manualMls(() -> {
             mls.join(readMlsFile("welcome.mls"), hash);
             showGroupStatus();
         });
     }
 
     public int applyCommit(String hash) {
-        return run(() -> {
+        return manualMls(() -> {
             transport.clear();
             mls.apply(readMlsFile("commit.mls"), hash);
             showGroupStatus();
@@ -146,6 +168,7 @@ public final class ChatSendService {
     public void disconnect() {
         transport.clear();
         mls.clear();
+        invites.clear();
         history.clearGroup();
     }
 

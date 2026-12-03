@@ -122,6 +122,11 @@ public final class MlsChat {
     }
 
     public void join(byte[] welcome, String expectedHash) throws Exception {
+        checkHash(welcome, expectedHash);
+        join(welcome);
+    }
+
+    public void join(byte[] welcome) throws Exception {
         requireInactive();
         if (pending == null) throw new IllegalStateException("Generate a KeyPackage first");
         if (!pending.keyPackage().getLeafNode().verifyLifetime()) {
@@ -133,7 +138,7 @@ public final class MlsChat {
             discardPending();
             throw new IllegalStateException("Configured MLS cipher suite changed; generate a new KeyPackage");
         }
-        var message = approved(welcome, expectedHash, WireFormat.mls_welcome);
+        var message = decode(welcome, WireFormat.mls_welcome);
         if (message.welcome.getSuite().getSuiteID() != suite.getSuiteID()) {
             throw new IOException("Unsupported MLS cipher suite");
         }
@@ -146,9 +151,14 @@ public final class MlsChat {
     }
 
     public Change add(byte[] keyPackage, String expectedHash) throws Exception {
+        checkHash(keyPackage, expectedHash);
+        return add(keyPackage);
+    }
+
+    public Change add(byte[] keyPackage) throws Exception {
         Group current = requireGroup();
         MlsCipherSuite suite = requireMatchingSuite(current);
-        var key = approved(keyPackage, expectedHash, WireFormat.mls_key_package).keyPackage;
+        var key = decode(keyPackage, WireFormat.mls_key_package).keyPackage;
         if (key.getSuite().getSuiteID() != suite.getSuiteID() || !key.verify() || !key.getLeafNode().verifyLifetime()
                 || Arrays.equals(key.getLeafNode().getEncryptionKey(), key.getInitKey())) {
             throw new IOException("Invalid MLS KeyPackage");
@@ -176,7 +186,8 @@ public final class MlsChat {
         checkSize(next.group);
         byte[] commit = MLSOutputStream.encode(next.message);
         byte[] welcome = next.message.welcome == null ? null : encodeWelcome(next.message);
-        return new Change(commit, welcome, () -> {
+        int addedLeaf = proposal.getAdd() == null ? -1 : next.group.getTree().find(proposal.getAdd().keyPackage.getLeafNode());
+        return new Change(commit, welcome, addedLeaf, () -> {
             if (group != current) throw new IllegalStateException("MLS group changed");
             group = next.group;
         });
@@ -189,9 +200,14 @@ public final class MlsChat {
     }
 
     public void apply(byte[] commit, String expectedHash) throws Exception {
+        checkHash(commit, expectedHash);
+        apply(commit);
+    }
+
+    public void apply(byte[] commit) throws Exception {
         var current = requireGroup();
         requireMatchingSuite(current);
-        var message = approved(commit, expectedHash, WireFormat.mls_private_message);
+        var message = decode(commit, WireFormat.mls_private_message);
         if (message.getContentType() != ContentType.COMMIT || message.getEpoch() != current.getEpoch()) {
             throw new IOException("Commit is not for the current MLS epoch");
         }
@@ -233,6 +249,15 @@ public final class MlsChat {
             return true;
         }
         return false;
+    }
+
+    public int memberCount() {
+        var tree = requireGroup().getTree();
+        int count = 0;
+        for (int i = 0; i < tree.getSize().leafCount(); i++) {
+            if (tree.getLeafNode(new LeafIndex(i)) != null) count++;
+        }
+        return count;
     }
 
     public Status status() {
@@ -319,14 +344,14 @@ public final class MlsChat {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
     }
 
-    private MLSMessage approved(byte[] bytes, String hash, WireFormat format) throws Exception {
+    private static void checkHash(byte[] bytes, String hash) throws Exception {
         if (bytes.length > MAX_CONTROL_BYTES || !hash(bytes).equalsIgnoreCase(hash)) {
             throw new IOException("MLS file size or verified SHA-256 does not match");
         }
-        return decode(bytes, format);
     }
 
     private MLSMessage decode(byte[] bytes, WireFormat format) throws IOException {
+        if (bytes.length > MAX_CONTROL_BYTES) throw new IOException("MLS message exceeds size limit");
         // Check routing fields before asking bcmls to parse the body or touch a group's ratchet.
         var header = new MLSInputStream(bytes);
         if (ProtocolVersion.fromValue((short) header.read(short.class)) != ProtocolVersion.mls10
@@ -348,7 +373,7 @@ public final class MlsChat {
     }
 
     public record Status(long epoch, String leaves, int localLeaf) {}
-    public record Change(byte[] commit, byte[] welcome, Runnable activate) {}
+    public record Change(byte[] commit, byte[] welcome, int addedLeaf, Runnable activate) {}
     private record Identity(AsymmetricCipherKeyPair encryption, byte[] signing, LeafNode leaf) {}
     private record Pending(byte[] initKey, Identity identity, KeyPackage keyPackage) {}
 }

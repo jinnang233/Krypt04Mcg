@@ -2,6 +2,8 @@
 
 ## 1.0.0-alpha
 
+- Add in-game MLS invitations and automatic membership updates over the optional chat relay, authenticated through mutually pinned OpenPGP contacts.
+
 - Allow selecting OpenPGP and MLS algorithms via configuration while restricting every choice to post-quantum or post-quantum hybrid KEM and signature algorithms, and attach NeoForge modding dependencies to the test source set.
 - Require RFC 9980 hybrid OpenPGP keys and signatures. The change to Bouncy Castle 1.87 requires regenerating and repinning direct-chat certificates from earlier alpha builds.
 - Use the bcmls draft hybrid X-Wing suite `0xF009` with ML-DSA-44 signatures. Previous groups require new enrollment files.
