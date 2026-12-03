@@ -7,6 +7,7 @@ import com.mojang.brigadier.context.CommandContext;
 import dev.krypt04mcg.Krypt04McgMod;
 import dev.krypt04mcg.chat.ChatSendService;
 import net.minecraft.client.Minecraft;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
@@ -29,22 +30,22 @@ public final class CommandRegistrar {
                     Minecraft.getInstance().schedule(mod::openChatScreen);
                     return 1;
                 }))
-                .then(Commands.literal("tell").then(Commands.argument("player", StringArgumentType.word())
+                .then(Commands.literal("tell").then(Commands.argument("player", EntityArgument.player())
                         .then(Commands.argument("message", StringArgumentType.greedyString())
-                                .executes(ctx -> mod.chat().send(text(ctx, "player"), text(ctx, "message")) ? 1 : 0))))
+                                .executes(ctx -> mod.chat().send(PlayerArgument.name(ctx), text(ctx, "message")) ? 1 : 0))))
                 .then(Commands.literal("gtell").then(Commands.argument("message", StringArgumentType.greedyString())
                         .executes(ctx -> mod.chat().send("#" + ChatSendService.GROUP, text(ctx, "message")) ? 1 : 0)))
                 .then(Commands.literal("key")
                         .then(Commands.literal("export").executes(ctx -> mod.chat().exportKey()))
-                        .then(Commands.literal("import").then(Commands.argument("player", StringArgumentType.word())
+                        .then(Commands.literal("import").then(Commands.argument("player", EntityArgument.player())
                                 .then(Commands.argument("fingerprint", StringArgumentType.word())
-                                        .executes(ctx -> mod.chat().importContact(text(ctx, "player"), text(ctx, "fingerprint")))))))
+                                        .executes(ctx -> mod.chat().importContact(PlayerArgument.name(ctx), text(ctx, "fingerprint")))))))
                 .then(Commands.literal("mls")
                         .then(Commands.literal("create").executes(ctx -> mod.chat().createGroup()))
-                        .then(Commands.literal("invite").then(Commands.argument("player", StringArgumentType.word())
-                                .executes(ctx -> mod.chat().inviteMember(text(ctx, "player")))))
-                        .then(Commands.literal("accept").then(Commands.argument("player", StringArgumentType.word())
-                                .executes(ctx -> mod.chat().acceptInvite(text(ctx, "player")))))
+                        .then(Commands.literal("invite").then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> mod.chat().inviteMember(PlayerArgument.name(ctx)))))
+                        .then(Commands.literal("accept").then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> mod.chat().acceptInvite(PlayerArgument.name(ctx)))))
                         .then(Commands.literal("keypackage").executes(ctx -> mod.chat().exportKeyPackage()))
                         .then(Commands.literal("status").executes(ctx -> mod.chat().showGroup()))
                         .then(Commands.literal("leave").executes(ctx -> mod.chat().leaveGroup()))
