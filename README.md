@@ -30,7 +30,9 @@ On a server with the Krypt04Mcg chat relay, update all clients and create a fres
 2. The player clicks the accept command in the invitation or runs `/k04m mls accept <operator>`. Invitations expire after five minutes. The KeyPackage, Welcome and updates for existing members are exchanged automatically.
 3. After joining, send with `/k04m gtell <message>` or select **#mls** in the chat panel. The operator can use `/k04m mls status` and `/k04m mls remove <leaf>` to remove a member. The operator's client sends the Commit to the group.
 
-On a relay-enabled connection, group messages are sent to the current members over Custom Payload. If the channel is unavailable, they use ordinary chat. Manual file groups continue to use ordinary chat. Relay submission has no delivery receipt. Wait for the members to see the update before sending. A client that missed an update may need to leave and be re-invited after the operator removes its stale leaf. Disconnect or restart clears local group state.
+On a relay-enabled connection, group messages are sent to the current members over Custom Payload. If the channel is unavailable, they use ordinary chat. Manual file groups continue to use ordinary chat. If `invite` reports that the relay channel was not advertised, verify that the server is running the Krypt04Mcg relay plugin and reconnect. If it reports a missing certificate, import the invitee's verified certificate using the currently selected OpenPGP profile. The invitee must also pin the operator before an invitation can be displayed.
+
+Relay submission has no delivery receipt. Wait for the members to see the update before sending. A client that missed an update may need to leave and be re-invited after the operator removes its stale leaf. Disconnect or restart clears local group state.
 
 ### Manual file exchange
 

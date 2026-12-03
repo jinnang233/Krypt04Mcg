@@ -40,14 +40,17 @@ final class MlsInvites {
     }
 
     void invite(String peer) throws Exception {
-        if (peer.equalsIgnoreCase(owner) || members.values().stream().anyMatch(peer::equalsIgnoreCase)) {
-            throw new IOException("Expected a contact who is not already in the group");
+        if (!mls.active()) throw new Refused("group_inactive");
+        if (!peer.matches("[A-Za-z0-9_]{1,16}") || peer.equalsIgnoreCase(owner)
+                || members.values().stream().anyMatch(peer::equalsIgnoreCase)) {
+            throw new Refused("invite_target");
         }
-        if (!mls.active() || operator != null || mls.memberCount() != members.size() + 1) {
-            throw new IOException("Create a group before sending invitations");
+        if (operator != null || mls.memberCount() != members.size() + 1) {
+            throw new Refused("invite_operator");
         }
+        requireRelay();
+        if (!pgp.hasContact(peer)) throw new Refused("invite_contact", peer);
         var invitation = new Invitation(peer, UUID.randomUUID(), System.nanoTime());
-        if (!transport.largeRelayAvailable()) throw new IOException("In-game MLS invitations require the relay");
         transport.sendInvitation(peer, encrypt(peer, INVITE, invitation.id(), new byte[0]));
         hosting = true;
         sent = invitation;
@@ -55,10 +58,14 @@ final class MlsInvites {
     }
 
     void accept(String peer) throws Exception {
-        if (mls.active() || (!live(offered) || !offered.peer().equalsIgnoreCase(peer))) {
-            throw new IOException("No current invitation from that contact");
+        if (mls.active()) throw new Refused("invite_already_group");
+        if (!live(offered) || !offered.peer().equalsIgnoreCase(peer)) {
+            throw new Refused("invite_expired", peer);
         }
-        send(offered.peer(), KEY_PACKAGE, offered.id(), mls.keyPackage(owner));
+        requireRelay();
+        if (!pgp.hasContact(offered.peer())) throw new Refused("invite_contact", offered.peer());
+        transport.sendControls(Map.of(offered.peer(),
+                encrypt(offered.peer(), KEY_PACKAGE, offered.id(), mls.keyPackage(owner))));
         accepted = offered;
         offered = null;
         notice.show("invite_accepted", peer);
@@ -130,9 +137,9 @@ final class MlsInvites {
         return messages;
     }
 
-    private void send(String peer, byte type, UUID id, byte[] payload) throws Exception {
-        if (!transport.largeRelayAvailable()) throw new IOException("In-game MLS invitations require the relay");
-        transport.sendControls(Map.of(peer, encrypt(peer, type, id, payload)));
+    private void requireRelay() throws Refused {
+        if (!transport.largeRelayAvailable()) throw new Refused("invite_relay");
+        if (!transport.readyForGroupSend()) throw new Refused("group_wait");
     }
 
     private byte[] encrypt(String peer, byte type, UUID id, byte[] payload) throws Exception {
@@ -168,6 +175,17 @@ final class MlsInvites {
 
     private static boolean matches(Invitation invitation, String peer, UUID id) {
         return live(invitation) && invitation.peer().equalsIgnoreCase(peer) && invitation.id().equals(id);
+    }
+
+    static final class Refused extends Exception {
+        final String key;
+        final Object[] arguments;
+
+        Refused(String key, Object... arguments) {
+            super(key);
+            this.key = key;
+            this.arguments = arguments;
+        }
     }
 
     private record Invitation(String peer, UUID id, long started) {}

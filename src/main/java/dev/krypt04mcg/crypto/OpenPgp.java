@@ -228,6 +228,10 @@ public final class OpenPgp {
         SecureFiles.atomicWrite(target, certificate.toAsciiArmoredString().getBytes(StandardCharsets.US_ASCII));
     }
 
+    public boolean hasContact(String player) {
+        return Files.isRegularFile(contactPath(player, currentAlgorithm()), LinkOption.NOFOLLOW_LINKS);
+    }
+
     public List<String> contacts() throws IOException {
         Path dir = contactsDir(currentAlgorithm());
         if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) return List.of();

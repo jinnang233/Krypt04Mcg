@@ -229,6 +229,9 @@ public final class ChatSendService {
         try {
             action.run();
             return 1;
+        } catch (MlsInvites.Refused refused) {
+            notice.show(refused.key, refused.arguments);
+            return 0;
         } catch (Exception error) {
             LOGGER.warn("Encrypted chat operation failed", error);
             notice.show("failed");
