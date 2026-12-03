@@ -3,7 +3,7 @@
  */
 plugins {
     id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.148'
+    id 'net.neoforged.moddev' version '2.0.149'
 }
 
 version = mod_version
