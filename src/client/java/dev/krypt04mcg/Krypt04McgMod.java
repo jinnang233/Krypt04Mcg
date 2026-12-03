@@ -47,8 +47,17 @@ public final class Krypt04McgMod implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> disconnect());
         ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, timestamp) -> {
             var user = Minecraft.getInstance().getUser();
-            if (chat != null && signed != null && sender != null && !sender.name().equalsIgnoreCase(user.getName())) {
-                chat.transport().receive(sender.name(), signed.signedContent());
+            if (chat == null) return;
+            if (sender == null) {
+                chat.transport().receiveDisplayedChat(message.getString(), user.getName());
+            } else if (!sender.name().equalsIgnoreCase(user.getName())) {
+                chat.transport().receivePlayerChat(sender.name(), signed == null ? null : signed.signedContent(),
+                        message.getString());
+            }
+        });
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (chat != null && !overlay) {
+                chat.transport().receiveDisplayedChat(message.getString(), Minecraft.getInstance().getUser().getName());
             }
         });
         HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,

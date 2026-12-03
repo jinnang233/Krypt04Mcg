@@ -62,6 +62,32 @@ class ChatTransportTest {
     }
 
     @Test
+    void receivesDecoratedAndSystemChatWithStrictFragmentParsing() throws Exception {
+        AtomicLong clock = new AtomicLong();
+        var wire = new ArrayList<String>();
+        var delivered = new ArrayList<String>();
+        var sender = new ChatTransport(() -> wire, wire::add, new byte[32], (s, p) -> {}, (s, p) -> {}, clock::get);
+        var receiver = new ChatTransport(() -> wire, line -> fail(), new byte[32],
+                (s, p) -> delivered.add(s), (s, p) -> fail(), clock::get);
+        sender.api().send(1, new byte[500]);
+        drain(sender, clock);
+        wire.forEach(line -> receiver.receivePlayerChat("Bob", null, "<Alice> " + line));
+        wire.forEach(line -> receiver.receiveDisplayedChat("<Alice> " + line, "Alice"));
+        wire.forEach(line -> receiver.receiveDisplayedChat("<Alice> " + line + " extra text", "Bob"));
+        assertTrue(delivered.isEmpty());
+
+        for (int i = 0; i < wire.size(); i++) {
+            String line = wire.get(i);
+            if (i % 2 == 0) {
+                receiver.receivePlayerChat("Alice", null, "<Alice> " + line);
+            } else {
+                receiver.receiveDisplayedChat("Alice: " + line, "Bob");
+            }
+        }
+        assertEquals(java.util.List.of("Alice"), delivered);
+    }
+
+    @Test
     void boundsReassemblyAndKeepsSourcesSeparateWithoutEvictingProgress() {
         var parser = new FragmentService();
         var clock = new AtomicLong();

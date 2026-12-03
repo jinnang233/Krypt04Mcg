@@ -68,8 +68,18 @@ public final class Krypt04McgMod {
             var connection = client.getConnection();
             if (chat == null || connection == null || java.util.Objects.equals(event.getSender(), client.getUser().getProfileId())) return;
             var sender = connection.getPlayerInfo(event.getSender());
-            if (sender != null && event.getPlayerChatMessage() != null) {
-                chat.transport().receive(sender.getProfile().name(), event.getPlayerChatMessage().signedContent());
+            if (sender != null) {
+                var message = event.getPlayerChatMessage();
+                chat.transport().receivePlayerChat(sender.getProfile().name(),
+                        message == null ? null : message.signedContent(), event.getMessage().getString());
+            } else {
+                chat.transport().receiveDisplayedChat(event.getMessage().getString(), client.getUser().getName());
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((ClientChatReceivedEvent.System event) -> {
+            if (chat != null && !event.isOverlay()) {
+                chat.transport().receiveDisplayedChat(event.getMessage().getString(),
+                        Minecraft.getInstance().getUser().getName());
             }
         });
     }

@@ -13,9 +13,11 @@ import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /** Minecraft carries only opaque Provider messages. The public default key authenticates no peer. */
 public final class ChatTransport {
+    private static final Pattern DISPLAY_CHAT = Pattern.compile("(?:<([A-Za-z0-9_]{1,16})> |([A-Za-z0-9_]{1,16}): )(.+)");
     private static final int MAGIC = 0x4b303402;
     private static final int HEADER = Integer.BYTES + 1;
     private static final int NONCE = 12;
@@ -68,8 +70,19 @@ public final class ChatTransport {
     }
 
     public void receive(String sender, String line) {
+        receivePlayerChat(sender, line, null);
+    }
+
+    public void receivePlayerChat(String sender, String body, String displayed) {
         if (sender == null || !sender.matches("[A-Za-z0-9_]{1,16}")) return;
-        var fragment = fragments.parse(line);
+        var fragment = fragments.parse(body);
+        if (fragment == null && displayed != null && displayed.length() <= ChatTransferLimits.MAX_CHAT_MESSAGE_LENGTH + 19) {
+            var match = DISPLAY_CHAT.matcher(displayed);
+            if (match.matches() && sender.equalsIgnoreCase(displaySender(match))) {
+                fragment = fragments.parse(match.group(3));
+            }
+            if (fragment == null) fragment = fragments.parse(displayed);
+        }
         if (fragment == null) return;
         byte[] packet = incoming.accept(sender.toLowerCase(java.util.Locale.ROOT), fragment);
         if (packet == null || packet.length <= NONCE + TAG + HEADER) return;
@@ -85,6 +98,18 @@ public final class ChatTransport {
         } catch (Exception rejected) {
             // Public-key traffic commonly belongs to other players. Never log arbitrary input.
         }
+    }
+
+    public void receiveDisplayedChat(String displayed, String localPlayer) {
+        if (displayed == null || displayed.length() > ChatTransferLimits.MAX_CHAT_MESSAGE_LENGTH + 19) return;
+        var match = DISPLAY_CHAT.matcher(displayed);
+        if (!match.matches()) return;
+        String sender = displaySender(match);
+        if (!sender.equalsIgnoreCase(localPlayer)) receive(sender, match.group(3));
+    }
+
+    private static String displaySender(java.util.regex.Matcher match) {
+        return match.group(1) == null ? match.group(2) : match.group(1);
     }
 
     boolean readyForGroupSend() {
