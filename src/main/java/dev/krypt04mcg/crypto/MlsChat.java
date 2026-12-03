@@ -7,6 +7,7 @@ import org.bouncycastle.mls.TreeKEM.LifeTime;
 import org.bouncycastle.mls.codec.Capabilities;
 import org.bouncycastle.mls.codec.ContentType;
 import org.bouncycastle.mls.codec.Credential;
+import org.bouncycastle.mls.codec.CredentialType;
 import org.bouncycastle.mls.codec.KeyPackage;
 import org.bouncycastle.mls.codec.MLSInputStream;
 import org.bouncycastle.mls.codec.MLSMessage;
@@ -28,9 +29,9 @@ import java.util.Map;
 
 /** One live MLS group. The operator confirms enrollment and commits outside Minecraft. */
 public final class MlsChat {
-    private static final MlsCipherSuite SUITE = MlsCipherSuite.BCMLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519;
+    private static final MlsCipherSuite SUITE = MlsCipherSuite.BCMLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44;
     private static final int MAX_LEAVES = 8;
-    private static final int MAX_CONTROL_BYTES = 16 * 1024;
+    public static final int MAX_CONTROL_BYTES = 96 * 1024;
     private final SecureRandom random = new SecureRandom();
     private Group group;
     private Pending pending;
@@ -167,8 +168,20 @@ public final class MlsChat {
         byte[] publicKey = SUITE.serializeSignaturePublicKey(signing.getPublic());
         var encryption = SUITE.getHPKE().generatePrivateKey();
         var leaf = new LeafNode(SUITE, SUITE.getHPKE().serializePublicKey(encryption.getPublic()), publicKey,
-                Credential.forBasic(publicKey), new Capabilities(), new LifeTime(), List.of(), secret);
+                Credential.forBasic(publicKey), capabilities(), new LifeTime(), List.of(), secret);
         return new Identity(encryption, secret, leaf);
+    }
+
+    private static Capabilities capabilities() throws IOException {
+        // bcmls 1.87 has no public suite setter. Encode the RFC 9420 Capabilities
+        // fields with its codec so the leaf advertises the actual private-use suite.
+        var stream = new MLSOutputStream();
+        stream.writeList(List.of(ProtocolVersion.mls10));
+        stream.writeList(List.of(SUITE.getSuiteID()));
+        stream.writeList(List.of()); // Extensions
+        stream.writeList(List.of()); // Proposals
+        stream.writeList(List.of(CredentialType.basic));
+        return (Capabilities) MLSInputStream.decode(stream.toByteArray(), Capabilities.class);
     }
 
     private Group requireGroup() {

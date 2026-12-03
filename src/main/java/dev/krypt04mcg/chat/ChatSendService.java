@@ -163,7 +163,7 @@ public final class ChatSendService {
         Path path = root.resolve(name);
         SecureFiles.rejectLinks(path);
         try (var input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
-            return input.readNBytes(16 * 1024 + 1);
+            return input.readNBytes(MlsChat.MAX_CONTROL_BYTES + 1);
         }
     }
 

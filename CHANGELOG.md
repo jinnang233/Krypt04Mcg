@@ -2,6 +2,9 @@
 
 ## 1.0.0-alpha
 
+- Require RFC 9980 hybrid OpenPGP keys and signatures. The change to Bouncy Castle 1.87 requires regenerating and repinning direct-chat certificates from earlier alpha builds.
+- Use the bcmls draft hybrid X-Wing suite `0xF009` with ML-DSA-44 signatures. Previous groups require new enrollment files.
+
 - Replace custom KEM envelopes, handshakes, sessions and group crypto with signed OpenPGP direct chat and RFC 9420 MLS application messages.
 - Transport opaque Provider messages over bounded vanilla chat fragments. Use library AES-GCM to obscure the protocol header with a configurable key.
 - Limit MLS to one live group per client with manually authenticated KeyPackage, Welcome and Commit exchange. Re-invite members to recover after state loss.

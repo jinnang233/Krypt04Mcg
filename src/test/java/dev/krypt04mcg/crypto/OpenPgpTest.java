@@ -1,6 +1,7 @@
 package dev.krypt04mcg.crypto;
 
 import org.bouncycastle.openpgp.api.bc.BcOpenPGPApi;
+import org.bouncycastle.bcpg.PublicKeyAlgorithmTags;
 import org.bouncycastle.openpgp.api.SignatureParameters;
 import dev.krypt04mcg.util.SensitiveFileStore;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,21 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class OpenPgpTest {
     @TempDir Path root;
+
+    @Test
+    void rejectsClassicalContactsAndKeepsPriorLocalSecret() throws Exception {
+        var account = root.resolve("account");
+        var local = new OpenPgp(account, "Alice");
+        var api = new BcOpenPGPApi();
+        var oldKey = api.generateKey(4).classicKey("Bob").build();
+        var oldArmor = oldKey.toAsciiArmoredString();
+        new SensitiveFileStore(account).writeDurableString(account.resolve("secret.asc"), oldArmor);
+        Files.writeString(account.resolve("contact.asc"), oldKey.toCertificate().toAsciiArmoredString());
+        String fingerprint = java.util.HexFormat.of().formatHex(oldKey.getFingerprint());
+        assertThrows(java.io.IOException.class, () -> local.importContact("Bob", fingerprint));
+        assertNotEquals(fingerprint, local.exportKey().toLowerCase(java.util.Locale.ROOT));
+        assertEquals(oldArmor, new SensitiveFileStore(account).readString(account.resolve("secret.asc")));
+    }
 
     @Test
     void authenticatesPinnedSenderAndIntendedRecipientBeforeDisplaying() throws Exception {
@@ -43,6 +59,9 @@ class OpenPgpTest {
 
         var api = new BcOpenPGPApi();
         var bobCert = api.readKeyOrCertificate().parseCertificate(Files.readAllBytes(root.resolve("bob/public.asc")));
+        assertEquals(6, bobCert.getPrimaryKey().getVersion());
+        assertEquals(PublicKeyAlgorithmTags.MLDSA65_Ed25519, bobCert.getPrimaryKey().getAlgorithm());
+        assertEquals(PublicKeyAlgorithmTags.MLKEM768_X25519, bobCert.getEncryptionKeys().getFirst().getAlgorithm());
         var output = new ByteArrayOutputStream();
         try (var pgp = api.signAndOrEncryptMessage().addEncryptionCertificate(bobCert).open(output)) {
             pgp.write("unsigned".getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -50,7 +69,7 @@ class OpenPgpTest {
         assertNull(bob.decrypt("Alice", output.toByteArray()));
 
         var aliceSecret = api.readKeyOrCertificate().parseKey(
-                new SensitiveFileStore(root.resolve("alice")).readString(root.resolve("alice/secret.asc")));
+                new SensitiveFileStore(root.resolve("alice")).readString(root.resolve("alice/secret-pq.asc")));
         output.reset();
         try (var stream = api.signAndOrEncryptMessage().addEncryptionCertificate(bobCert)
                 .addSigningKey(aliceSecret, SignatureParameters.Callback.Util.modifyHashedSubpackets(packets -> {

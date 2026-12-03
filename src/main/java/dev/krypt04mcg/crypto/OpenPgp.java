@@ -2,8 +2,14 @@ package dev.krypt04mcg.crypto;
 
 import dev.krypt04mcg.util.SecureFiles;
 import dev.krypt04mcg.util.SensitiveFileStore;
+import org.bouncycastle.bcpg.AEADAlgorithmTags;
 import org.bouncycastle.bcpg.CompressionAlgorithmTags;
+import org.bouncycastle.bcpg.PublicKeyAlgorithmTags;
+import org.bouncycastle.bcpg.SymmetricKeyAlgorithmTags;
+import org.bouncycastle.openpgp.api.MessageEncryptionMechanism;
 import org.bouncycastle.openpgp.api.OpenPGPCertificate;
+import org.bouncycastle.openpgp.api.OpenPGPEncryptionNegotiator;
+import org.bouncycastle.openpgp.api.OpenPGPMessageGenerator;
 import org.bouncycastle.openpgp.api.EncryptedDataPacketType;
 import org.bouncycastle.openpgp.api.OpenPGPKey;
 import org.bouncycastle.openpgp.api.SignatureParameters;
@@ -29,6 +35,8 @@ import java.util.Locale;
 
 /** Signed, encrypted OpenPGP messages and locally pinned OpenPGP certificates. */
 public final class OpenPgp {
+    private static final int SIGNING = PublicKeyAlgorithmTags.MLDSA65_Ed25519;
+    private static final int ENCRYPTION = PublicKeyAlgorithmTags.MLKEM768_X25519;
     public static final int MAX_TEXT_BYTES = 4096;
     private static final int MAX_CERTIFICATE_BYTES = 64 * 1024;
     private static final int REPLAY_ENTRIES = 512;
@@ -87,7 +95,17 @@ public final class OpenPgp {
         var generator = pgp.signAndOrEncryptMessage()
                 .setArmored(false)
                 .setAllowPadding(false)
+                .setPublicKeyBasedEncryptionNegotiator(new OpenPGPEncryptionNegotiator() {
+                    @Override
+                    public MessageEncryptionMechanism negotiateEncryption(OpenPGPMessageGenerator configuration) {
+                        return MessageEncryptionMechanism.aead(SymmetricKeyAlgorithmTags.AES_256, AEADAlgorithmTags.OCB);
+                    }
+                })
+                .setEncryptionKeySelector((cert, policy) -> cert.getEncryptionKeys().stream()
+                        .filter(key -> key.getVersion() == 6 && key.getAlgorithm() == ENCRYPTION).toList())
                 .addEncryptionCertificate(certificate)
+                .setSigningKeySelector((cert, policy) -> cert.getSigningKeys().stream()
+                        .filter(key -> key.getVersion() == 6 && key.getAlgorithm() == SIGNING).toList())
                 .setCompressionNegotiator((configuration, policy) -> CompressionAlgorithmTags.UNCOMPRESSED)
                 .addSigningKey(localKey(true), SignatureParameters.Callback.Util.modifyHashedSubpackets(packets -> {
                     packets.addIntendedRecipientFingerprint(false, certificate.getPGPPublicKeyRing().getPublicKey());
@@ -117,11 +135,13 @@ public final class OpenPgp {
         if (message.length > MAX_TEXT_BYTES) return null;
         input.close(); // Finalize integrity and signature checks before releasing plaintext.
         var result = input.getResult();
-        if (result.getDecryptionKey() == null || !result.getEncryptionMethod().isEncrypted()
-                || result.getEncryptionMethod().getMode() == EncryptedDataPacketType.SED) return null;
+        if (result.getDecryptionKey() == null || result.getDecryptionKey().getVersion() != 6
+                || result.getDecryptionKey().getAlgorithm() != ENCRYPTION
+                || result.getEncryptionMethod().getMode() != EncryptedDataPacketType.SEIPDv2) return null;
         byte[] recipient = key.getFingerprint();
         for (var signature : result.getSignatures()) {
-            if (!signature.isTestedCorrect() || !Arrays.equals(certificate.getFingerprint(),
+            if (!signature.isTestedCorrect() || signature.getIssuer().getVersion() != 6
+                    || signature.getSignature().getKeyAlgorithm() != SIGNING || !Arrays.equals(certificate.getFingerprint(),
                     signature.getIssuerCertificate().getFingerprint())
                     || !signature.isValidAt(Date.from(now))) continue;
             var hashed = signature.getSignature().getHashedSubPackets();
@@ -141,12 +161,14 @@ public final class OpenPgp {
 
     private OpenPGPKey localKey(boolean create) throws Exception {
         if (local != null) return local;
-        Path secret = root.resolve("secret.asc");
+        Path secret = root.resolve("secret-pq.asc");
         if (Files.exists(secret, LinkOption.NOFOLLOW_LINKS)) {
             SecureFiles.rejectLinks(secret);
-            local = pgp.readKeyOrCertificate().parseKey(sensitive.readString(secret));
+            var loaded = pgp.readKeyOrCertificate().parseKey(sensitive.readString(secret));
+            requireHybrid(loaded);
+            local = loaded;
         } else if (create) {
-            OpenPGPKey generated = pgp.generateKey(4).classicKey(owner).build();
+            OpenPGPKey generated = pgp.generateKey(6).mlDsa65Ed25519MlKem768X25519Key(owner).build();
             sensitive.writeDurableString(secret, generated.toAsciiArmoredString());
             local = generated;
         }
@@ -158,7 +180,18 @@ public final class OpenPgp {
         try (var input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
             byte[] bytes = input.readNBytes(MAX_CERTIFICATE_BYTES + 1);
             if (bytes.length > MAX_CERTIFICATE_BYTES) throw new IOException("OpenPGP certificate is too large");
-            return pgp.readKeyOrCertificate().parseCertificate(bytes);
+            var certificate = pgp.readKeyOrCertificate().parseCertificate(bytes);
+            requireHybrid(certificate);
+            return certificate;
+        }
+    }
+
+    private static void requireHybrid(OpenPGPCertificate certificate) throws IOException {
+        var primary = certificate.getPrimaryKey();
+        if (primary.getVersion() != 6 || primary.getAlgorithm() != SIGNING
+                || certificate.getSigningKeys().stream().noneMatch(key -> key.getVersion() == 6 && key.getAlgorithm() == SIGNING)
+                || certificate.getEncryptionKeys().stream().noneMatch(key -> key.getVersion() == 6 && key.getAlgorithm() == ENCRYPTION)) {
+            throw new IOException("Expected a v6 RFC 9980 hybrid certificate (ML-DSA-65 + Ed25519, ML-KEM-768 + X25519)");
         }
     }
 

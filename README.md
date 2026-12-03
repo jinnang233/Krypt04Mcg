@@ -6,7 +6,9 @@ This release has not been independently audited. The server and players can obse
 
 ## Direct chat
 
-1. Run `/k04m key export`. The mod creates or reads your OpenPGP key and prints the fingerprint and path to `public.asc`. The separate `secret.asc` file is managed by the mod's protected local storage.
+OpenPGP uses RFC 9980 with v6 keys. The primary and signing keys use ML-DSA-65 + Ed25519, and the encryption subkey uses ML-KEM-768 + X25519. The mod sends AES-256-OCB in SEIPDv2 and requires hybrid recipient keys and valid hybrid signatures. Upgrading from the earlier v2 build requires exporting a new certificate and exchanging verified fingerprints again. The previous `secret.asc` file stays in place.
+
+1. Run `/k04m key export`. The mod creates or reads your OpenPGP key and prints the fingerprint and path to `public.asc`. The separate `secret-pq.asc` file is managed by the mod's protected local storage.
 2. Exchange `public.asc` files with your contact. Verify the full OpenPGP fingerprint through a trusted channel. Place the contact's public certificate in your account directory as `contact.asc`.
 3. Run `/k04m key import <MinecraftName> <fingerprint>` for that contact. Both players need to pin the other's certificate. Importing again with a verified fingerprint replaces that player's pin.
 4. Send with `/k04m tell <MinecraftName> <message>`, or press **K** and select a contact. The send notice and progress bar report local submission. The receiver checks the expected sender's pin, message integrity, a recent signature and its intended-recipient fingerprint before displaying the plaintext.
@@ -14,6 +16,8 @@ This release has not been independently audited. The server and players can obse
 OpenPGP direct chat has no forward secrecy. Compromise of a long-term private key can expose previously recorded messages encrypted to that key. The replay cache is bounded and in memory. The signature freshness window still applies after restarting.
 
 ## Group chat
+
+Groups use Bouncy Castle 1.87's draft MLS suite `0xF009`: X-Wing (ML-KEM-768 + X25519), ChaCha20-Poly1305, HKDF-SHA-384 and ML-DSA-44. The suite ID is a private-use placeholder from Bouncy Castle. Interoperability requires matching suite IDs and draft behavior. Recreate groups from previous builds and generate new enrollment files.
 
 Each client can hold one live group with up to eight MLS leaves. Choose one operator to authorize membership changes, make one change at a time and have all remaining members apply it before resuming chat. Files and the full SHA-256 printed by each export must be exchanged over a trusted channel. The hash binds the user's approval to an exact file. A hash received from an untrusted source supplies no identity assurance.
 
