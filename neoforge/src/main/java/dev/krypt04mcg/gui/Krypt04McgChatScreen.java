@@ -3,10 +3,6 @@ package dev.krypt04mcg.gui;
 import dev.krypt04mcg.chat.ChatConversationStore;
 import dev.krypt04mcg.chat.ChatSendService;
 import dev.krypt04mcg.client.ClientMessages;
-import dev.krypt04mcg.model.GroupRecord;
-import dev.krypt04mcg.model.PublicIdentity;
-import dev.krypt04mcg.service.GroupService;
-import dev.krypt04mcg.service.KeyStoreService;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -19,11 +15,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 
 public final class Krypt04McgChatScreen extends Screen {
     private static final int PANEL_COLOR = 0xE812171C;
@@ -32,16 +24,12 @@ public final class Krypt04McgChatScreen extends Screen {
     private static final int SELECTED_COLOR = 0xFF2D5F73;
     private static final int OUTGOING_COLOR = 0xFF8DDBA4;
     private static final int INCOMING_COLOR = 0xFFE6EEF7;
-    private static final int BUTTON_GAP = 6;
-    private static final int BUTTON_ROW_GAP = 4;
     private static final int BUTTON_HEIGHT = 20;
-    private static final int BUTTON_MIN_WIDTH = 62;
     private static final int MESSAGE_BOTTOM_GAP = 6;
 
     private final ChatSendService chatSendService;
-    private final KeyStoreService keyStoreService;
-    private final GroupService groupService;
     private final ChatConversationStore conversationStore;
+    private final java.util.function.Consumer<GuiGraphicsExtractor> renderProgress;
     private final List<Target> targets = new ArrayList<>();
     private final List<TargetRowWidget> targetRows = new ArrayList<>();
     private EditBox playerBox;
@@ -54,27 +42,14 @@ public final class Krypt04McgChatScreen extends Screen {
     private int listWidth;
     private int listScrollOffset;
 
-    /**
-     * Creates a krypt04 mcg chat screen with the supplied dependencies and initial state.
-     *
-     * @param chatSendService the chat send service supplied to this operation
-     * @param keyStoreService the key store service supplied to this operation
-     * @param groupService the group service supplied to this operation
-     * @param conversationStore the conversation store supplied to this operation
-     */
-    public Krypt04McgChatScreen(ChatSendService chatSendService, KeyStoreService keyStoreService,
-                                GroupService groupService,
-                                ChatConversationStore conversationStore) {
+    public Krypt04McgChatScreen(ChatSendService chatSendService,
+                                java.util.function.Consumer<GuiGraphicsExtractor> renderProgress) {
         super(Component.translatable("text.krypt04mcg.gui.title"));
         this.chatSendService = chatSendService;
-        this.keyStoreService = keyStoreService;
-        this.groupService = groupService;
-        this.conversationStore = conversationStore;
+        this.conversationStore = chatSendService.history();
+        this.renderProgress = renderProgress;
     }
 
-    /**
-     * Performs the init operation for the krypt04 mcg chat screen.
-     */
     @Override
     protected void init() {
         loadTargets();
@@ -98,8 +73,8 @@ public final class Krypt04McgChatScreen extends Screen {
         }
         addRenderableWidget(playerBox);
 
-        ButtonLayout buttonLayout = buttonLayout(rightX, rightWidth);
-        int messageY = buttonLayout.y() - BUTTON_HEIGHT - MESSAGE_BOTTOM_GAP;
+        int buttonY = panelY + panelHeight - 8 - BUTTON_HEIGHT;
+        int messageY = buttonY - BUTTON_HEIGHT - MESSAGE_BOTTOM_GAP;
         messageBox = new EditBox(font, rightX, messageY, rightWidth, 20,
                 Component.translatable("text.krypt04mcg.gui.message"));
         messageBox.setMaxLength(512);
@@ -107,28 +82,11 @@ public final class Krypt04McgChatScreen extends Screen {
         addRenderableWidget(messageBox);
         setInitialFocus(messageBox);
 
-        addRenderableWidget(Button.builder(Component.translatable("text.krypt04mcg.gui.exchange"), button -> exchange())
-                .bounds(buttonLayout.x(0), buttonLayout.y(0), buttonLayout.buttonWidth(), BUTTON_HEIGHT)
-                .build());
-        addRenderableWidget(Button.builder(Component.translatable("text.krypt04mcg.gui.send_unsigned"), button -> sendUnsigned())
-                .bounds(buttonLayout.x(1), buttonLayout.y(1), buttonLayout.buttonWidth(), BUTTON_HEIGHT)
-                .build());
-        addRenderableWidget(Button.builder(Component.translatable("text.krypt04mcg.gui.session"), button -> sendSession())
-                .bounds(buttonLayout.x(2), buttonLayout.y(2), buttonLayout.buttonWidth(), BUTTON_HEIGHT)
-                .build());
-        addRenderableWidget(Button.builder(Component.translatable("text.krypt04mcg.gui.send"), button -> sendSigned())
-                .bounds(buttonLayout.x(3), buttonLayout.y(3), buttonLayout.buttonWidth(), BUTTON_HEIGHT)
+        addRenderableWidget(Button.builder(Component.translatable("text.krypt04mcg.gui.send"), button -> send())
+                .bounds(rightX, buttonY, rightWidth, BUTTON_HEIGHT)
                 .build());
     }
 
-    /**
-     * Performs the extract render state operation for the krypt04 mcg chat screen.
-     *
-     * @param graphics the graphics supplied to this operation
-     * @param mouseX the mouse x supplied to this operation
-     * @param mouseY the mouse y supplied to this operation
-     * @param partialTick the partial tick supplied to this operation
-     */
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, PANEL_COLOR);
@@ -141,7 +99,7 @@ public final class Krypt04McgChatScreen extends Screen {
         int rightWidth = panelWidth - listWidth - 28;
         int historyTop = panelY + 78;
         int historyBottom = Math.max(historyTop + 1,
-                buttonLayout(rightX, rightWidth).y() - BUTTON_HEIGHT - MESSAGE_BOTTOM_GAP - 8);
+                (panelY + panelHeight - 8 - BUTTON_HEIGHT) - BUTTON_HEIGHT - MESSAGE_BOTTOM_GAP - 8);
         graphics.fill(rightX, historyTop, rightX + rightWidth, historyBottom, 0x6A071016);
 
         graphics.nextStratum();
@@ -158,35 +116,18 @@ public final class Krypt04McgChatScreen extends Screen {
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         graphics.nextStratum();
-        if (dev.krypt04mcg.Krypt04McgMod.instance() != null) {
-            dev.krypt04mcg.Krypt04McgMod.instance().renderTransferProgress(graphics);
-        }
+        renderProgress.accept(graphics);
     }
 
-    /**
-     * Returns the recorded true for the krypt04 mcg chat screen.
-     *
-     * @param event the event supplied to this operation
-     * @return whether the condition or operation described above succeeds
-     */
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (event.key() == 257 || event.key() == 335) {
-            sendSigned();
+            send();
             return true;
         }
         return super.keyPressed(event);
     }
 
-    /**
-     * Returns the recorded true for the krypt04 mcg chat screen.
-     *
-     * @param mouseX the mouse x supplied to this operation
-     * @param mouseY the mouse y supplied to this operation
-     * @param scrollX the scroll x supplied to this operation
-     * @param scrollY the scroll y supplied to this operation
-     * @return whether the condition or operation described above succeeds
-     */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (mouseX >= panelX && mouseX <= panelX + listWidth
@@ -199,19 +140,11 @@ public final class Krypt04McgChatScreen extends Screen {
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    /**
-     * Reports whether pause screen holds for the krypt04 mcg chat screen.
-     *
-     * @return whether the condition or operation described above succeeds
-     */
     @Override
     public boolean isPauseScreen() {
         return false;
     }
 
-    /**
-     * Performs the add target rows operation for the krypt04 mcg chat screen.
-     */
     private void addTargetRows() {
         targetRows.clear();
         int rowHeight = 20;
@@ -224,42 +157,11 @@ public final class Krypt04McgChatScreen extends Screen {
         }
     }
 
-    /**
-     * Performs the visible target rows operation for the krypt04 mcg chat screen.
-     *
-     * @return the result described above
-     */
     private int visibleTargetRows() {
         return Math.max(0, (panelHeight - 64) / 20);
     }
 
-    /**
-     * Performs the button layout operation for the krypt04 mcg chat screen.
-     *
-     * @param rightX the right x supplied to this operation
-     * @param rightWidth the right width supplied to this operation
-     * @return the result described above
-     */
-    private ButtonLayout buttonLayout(int rightX, int rightWidth) {
-        int columns;
-        if (rightWidth >= BUTTON_MIN_WIDTH * 4 + BUTTON_GAP * 3) {
-            columns = 4;
-        } else if (rightWidth >= BUTTON_MIN_WIDTH * 2 + BUTTON_GAP) {
-            columns = 2;
-        } else {
-            columns = 1;
-        }
-        int rows = Math.ceilDiv(4, columns);
-        int buttonWidth = Math.max(1, (rightWidth - BUTTON_GAP * (columns - 1)) / columns);
-        int buttonY = panelY + panelHeight - 8 - rows * BUTTON_HEIGHT - (rows - 1) * BUTTON_ROW_GAP;
-        return new ButtonLayout(rightX, buttonY, buttonWidth, columns);
-    }
 
-    /**
-     * Performs the select target operation for the krypt04 mcg chat screen.
-     *
-     * @param index the index supplied to this operation
-     */
     private void selectTarget(int index) {
         if (index < 0 || index >= targets.size()) {
             return;
@@ -270,10 +172,6 @@ public final class Krypt04McgChatScreen extends Screen {
         playerBox.setValue(targets.get(selectedTarget).inputName());
     }
 
-    /**
-     * Checks the selected target visible required by the krypt04 mcg chat screen and rejects invalid state
-     * instead of continuing.
-     */
     private void ensureSelectedTargetVisible() {
         int visibleRows = visibleTargetRows();
         if (selectedTarget < listScrollOffset) {
@@ -285,25 +183,12 @@ public final class Krypt04McgChatScreen extends Screen {
         refreshTargetRows();
     }
 
-    /**
-     * Performs the refresh target rows operation for the krypt04 mcg chat screen.
-     */
     private void refreshTargetRows() {
         for (TargetRowWidget row : targetRows) {
             row.refresh();
         }
     }
 
-    /**
-     * Performs the draw history operation for the krypt04 mcg chat screen.
-     *
-     * @param graphics the graphics supplied to this operation
-     * @param receiver the intended recipient associated with this operation
-     * @param x the x supplied to this operation
-     * @param y the y supplied to this operation
-     * @param width the width supplied to this operation
-     * @param height the height supplied to this operation
-     */
     private void drawHistory(GuiGraphicsExtractor graphics, String receiver, int x, int y, int width, int height) {
         if (receiver.isEmpty()) {
             graphics.text(font, Component.translatable("text.krypt04mcg.gui.empty_conversation"), x, y, 0xFF8899A6, false);
@@ -320,13 +205,6 @@ public final class Krypt04McgChatScreen extends Screen {
         }
     }
 
-    /**
-     * Returns the recorded lines for the krypt04 mcg chat screen.
-     *
-     * @param target the target supplied to this operation
-     * @param width the width supplied to this operation
-     * @return the result described above
-     */
     private List<String> historyLines(Target target, int width) {
         List<String> lines = new ArrayList<>();
         List<ChatConversationStore.Entry> entries = target.group()
@@ -341,13 +219,6 @@ public final class Krypt04McgChatScreen extends Screen {
         return lines;
     }
 
-    /**
-     * Returns the recorded lines for the krypt04 mcg chat screen.
-     *
-     * @param text the text supplied to this operation
-     * @param maxWidth the max width supplied to this operation
-     * @return the result described above
-     */
     private List<String> wrap(String text, int maxWidth) {
         List<String> lines = new ArrayList<>();
         String remaining = text;
@@ -371,13 +242,6 @@ public final class Krypt04McgChatScreen extends Screen {
         return lines;
     }
 
-    /**
-     * Returns the recorded text for the krypt04 mcg chat screen.
-     *
-     * @param text the text supplied to this operation
-     * @param maxWidth the max width supplied to this operation
-     * @return the result described above
-     */
     private String truncate(String text, int maxWidth) {
         if (font.width(text) <= maxWidth) {
             return text;
@@ -386,105 +250,21 @@ public final class Krypt04McgChatScreen extends Screen {
         return font.plainSubstrByWidth(text, Math.max(1, maxWidth - font.width(suffix))) + suffix;
     }
 
-    /**
-     * Submits signed through the krypt04 mcg chat screen path. Local submission does not by itself
-     * acknowledge remote receipt.
-     */
-    private void sendSigned() {
-        sendKem(true);
-    }
-
-    /**
-     * Submits unsigned through the krypt04 mcg chat screen path. Local submission does not by itself
-     * acknowledge remote receipt.
-     */
-    private void sendUnsigned() {
-        sendKem(false);
-    }
-
-    /**
-     * Submits kem through the krypt04 mcg chat screen path. Local submission does not by itself
-     * acknowledge remote receipt.
-     *
-     * @param sign whether a signature is added to the encrypted packet
-     */
-    private void sendKem(boolean sign) {
+    private void send() {
         Target target = currentTarget();
         String message = messageBox.getValue().trim();
-        if (target.name().isEmpty() || message.isEmpty()) {
-            return;
-        }
-        if (target.group()) {
-            if (target.members().isEmpty()) {
-                return;
-            }
-            chatSendService.sendGroupMessage(target.name(), target.members(), message);
-            conversationStore.outgoingGroup(target.name(), message);
-            rememberTarget(target);
-            messageBox.setValue("");
-        } else if (chatSendService.sendKemMessage(target.name(), message, sign)) {
-            conversationStore.outgoing(target.name(), message);
+        if (!target.name().isEmpty() && !message.isEmpty() && chatSendService.send(target.inputName(), message)) {
             rememberTarget(target);
             messageBox.setValue("");
         }
         messageBox.setFocused(true);
     }
 
-    /**
-     * Submits session through the krypt04 mcg chat screen path. Local submission does not by itself
-     * acknowledge remote receipt.
-     */
-    private void sendSession() {
-        Target target = currentTarget();
-        String message = messageBox.getValue().trim();
-        if (target.group() || target.name().isEmpty() || message.isEmpty()) {
-            return;
-        }
-        if (chatSendService.sendSessionMessage(target.name(), message)) {
-            conversationStore.outgoing(target.name(), message);
-            rememberTarget(target);
-            messageBox.setValue("");
-        }
-        messageBox.setFocused(true);
-    }
-
-    /**
-     * Performs the exchange operation for the krypt04 mcg chat screen.
-     */
-    private void exchange() {
-        Target target = currentTarget();
-        if (!target.group() && !target.name().isEmpty()) {
-            if (chatSendService.exchange(target.name())) {
-                rememberTarget(target);
-            }
-        }
-    }
-
-    /**
-     * Returns the recorded selected for the krypt04 mcg chat screen.
-     *
-     * @return the result described above
-     */
     private Target currentTarget() {
         String value = playerBox == null ? "" : playerBox.getValue().trim();
-        if (value.startsWith("#")) {
-            String groupName = value.substring(1).trim();
-            return findGroupTarget(groupName).orElse(new Target(groupName, true, List.of()));
-        }
-        if (selectedTarget >= 0 && selectedTarget < targets.size()) {
-            Target selected = targets.get(selectedTarget);
-            if (selected.inputName().equalsIgnoreCase(value)) {
-                return selected;
-            }
-        }
-        return new Target(value, false, List.of());
+        return value.startsWith("#") ? new Target(value.substring(1), true) : new Target(value, false);
     }
 
-    /**
-     * Performs the remember target operation for the krypt04 mcg chat screen.
-     *
-     * @param target the target supplied to this operation
-     */
     private void rememberTarget(Target target) {
         if (target.name().isEmpty()) {
             return;
@@ -496,113 +276,32 @@ public final class Krypt04McgChatScreen extends Screen {
         }
     }
 
-    /**
-     * Performs the load targets operation for the krypt04 mcg chat screen.
-     */
     private void loadTargets() {
         targets.clear();
         try {
-            String localOwner = keyStoreService.local().kemPublicKey().owner();
-            Set<String> names = new LinkedHashSet<>();
-            keyStoreService.listPublicIdentities().stream()
-                    .map(PublicIdentity::owner)
-                    .filter(owner -> owner != null && !owner.isBlank())
-                    .filter(owner -> !owner.equalsIgnoreCase(localOwner))
-                    .forEach(names::add);
-            names.addAll(conversationStore.peers());
-            names.stream()
-                    .sorted(Comparator.comparing(String::toLowerCase))
-                    .map(name -> new Target(name, false, List.of()))
-                    .forEach(targets::add);
-            Set<String> groupNames = new LinkedHashSet<>(conversationStore.groups());
-            for (GroupRecord group : groupService.list()) {
-                groupNames.add(group.name());
-                rememberTarget(new Target(group.name(), true, group.members()));
-            }
-            groupNames.stream()
-                    .map(name -> findGroupTarget(name).orElse(new Target(name, true, List.of())))
-                    .forEach(this::rememberTarget);
-        } catch (Exception e) {
+            chatSendService.contacts().forEach(name -> targets.add(new Target(name, false)));
+        } catch (java.io.IOException e) {
             Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(
-                    Component.literal(ClientMessages.messagePrefix() + "[ERROR] " + e.getMessage()));
+                    Component.literal(ClientMessages.messagePrefix() + " " + e.getMessage()));
         }
+        if (chatSendService.hasGroup()) targets.add(new Target(ChatSendService.GROUP, true));
+        targets.sort(Target::compareTo);
     }
 
-    /**
-     * Looks up group target in the krypt04 mcg chat screen without creating a replacement.
-     *
-     * @param groupName the group name supplied to this operation
-     * @return the result described above
-     */
-    private Optional<Target> findGroupTarget(String groupName) {
-        try {
-            return groupService.find(groupName)
-                    .map(group -> new Target(group.name(), true, group.members()));
-        } catch (Exception e) {
-            return Optional.empty();
-        }
-    }
-
-    private record ButtonLayout(int left, int y, int buttonWidth, int columns) {
-        /**
-         * Performs the x operation for the krypt04 mcg chat screen.
-         *
-         * @param index the index supplied to this operation
-         * @return the result described above
-         */
-        private int x(int index) {
-            int column = index % columns;
-            return left + column * (buttonWidth + BUTTON_GAP);
-        }
-
-        /**
-         * Performs the y operation for the krypt04 mcg chat screen.
-         *
-         * @param index the index supplied to this operation
-         * @return the result described above
-         */
-        private int y(int index) {
-            int row = index / columns;
-            return y + row * (BUTTON_HEIGHT + BUTTON_ROW_GAP);
-        }
-    }
-
-    private record Target(String name, boolean group, List<String> members) implements Comparable<Target> {
-        /**
-         * Performs the input name operation for the krypt04 mcg chat screen.
-         *
-         * @return the result described above
-         */
-        private String inputName() {
+    private record Target(String name, boolean group) implements Comparable<Target> {
+            private String inputName() {
             return group ? "#" + name : name;
         }
 
-        /**
-         * Performs the display name operation for the krypt04 mcg chat screen.
-         *
-         * @return the result described above
-         */
-        private String displayName() {
+            private String displayName() {
             return inputName();
         }
 
-        /**
-         * Performs the same target operation for the krypt04 mcg chat screen.
-         *
-         * @param other the other supplied to this operation
-         * @return whether the condition or operation described above succeeds
-         */
-        private boolean sameTarget(Target other) {
+            private boolean sameTarget(Target other) {
             return group == other.group && name.equalsIgnoreCase(other.name);
         }
 
-        /**
-         * Performs the compare to operation for the krypt04 mcg chat screen.
-         *
-         * @param other the other supplied to this operation
-         * @return the result described above
-         */
-        @Override
+            @Override
         public int compareTo(Target other) {
             if (group != other.group) {
                 return group ? 1 : -1;
@@ -614,30 +313,13 @@ public final class Krypt04McgChatScreen extends Screen {
     private final class TargetRowWidget extends AbstractWidget {
         private final int visibleIndex;
 
-        /**
-         * Creates a target row widget with the supplied dependencies and initial state.
-         *
-         * @param visibleIndex the visible index supplied to this operation
-         * @param x the x supplied to this operation
-         * @param y the y supplied to this operation
-         * @param width the width supplied to this operation
-         * @param height the height supplied to this operation
-         */
-        private TargetRowWidget(int visibleIndex, int x, int y, int width, int height) {
+            private TargetRowWidget(int visibleIndex, int x, int y, int width, int height) {
             super(x, y, width, height, Component.empty());
             this.visibleIndex = visibleIndex;
             refresh();
         }
 
-        /**
-         * Performs the extract widget render state operation for the krypt04 mcg chat screen.
-         *
-         * @param graphics the graphics supplied to this operation
-         * @param mouseX the mouse x supplied to this operation
-         * @param mouseY the mouse y supplied to this operation
-         * @param partialTick the partial tick supplied to this operation
-         */
-        @Override
+            @Override
         protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             int targetIndex = targetIndex();
             if (targetIndex >= targets.size()) {
@@ -652,13 +334,7 @@ public final class Krypt04McgChatScreen extends Screen {
                     getX() + 6, getY() + 5, 0xFFFFFFFF, false);
         }
 
-        /**
-         * Handles the click callback for the krypt04 mcg chat screen.
-         *
-         * @param event the event supplied to this operation
-         * @param doubleClick the double click supplied to this operation
-         */
-        @Override
+            @Override
         public void onClick(MouseButtonEvent event, boolean doubleClick) {
             int targetIndex = targetIndex();
             if (targetIndex < targets.size()) {
@@ -666,20 +342,12 @@ public final class Krypt04McgChatScreen extends Screen {
             }
         }
 
-        /**
-         * Performs the update widget narration operation for the krypt04 mcg chat screen.
-         *
-         * @param narrationElementOutput the narration element output supplied to this operation
-         */
-        @Override
+            @Override
         protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
             defaultButtonNarrationText(narrationElementOutput);
         }
 
-        /**
-         * Performs the refresh operation for the krypt04 mcg chat screen.
-         */
-        private void refresh() {
+            private void refresh() {
             int targetIndex = targetIndex();
             visible = targetIndex < targets.size();
             setMessage(visible
@@ -687,12 +355,7 @@ public final class Krypt04McgChatScreen extends Screen {
                     : Component.empty());
         }
 
-        /**
-         * Performs the target index operation for the krypt04 mcg chat screen.
-         *
-         * @return the result described above
-         */
-        private int targetIndex() {
+            private int targetIndex() {
             return listScrollOffset + visibleIndex;
         }
     }

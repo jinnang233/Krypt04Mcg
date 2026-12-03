@@ -1,0 +1,105 @@
+package dev.krypt04mcg.chat;
+
+import dev.krypt04mcg.fragment.FragmentReassembler;
+import dev.krypt04mcg.fragment.FragmentService;
+import dev.krypt04mcg.util.Base64Url;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.concurrent.atomic.AtomicLong;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ChatTransportTest {
+    @Test
+    void sendsOpaqueFragmentsAndDispatchesWithoutInterpretingExternalPayload() throws Exception {
+        AtomicLong clock = new AtomicLong();
+        var wire = new ArrayList<String>();
+        var delivered = new ArrayList<byte[]>();
+        byte[] key = new byte[32];
+        byte[] message = new byte[500];
+        Arrays.fill(message, (byte) 41);
+        var sender = new ChatTransport(() -> wire, wire::add, key, (s, p) -> fail(), (s, p) -> fail(), clock::get);
+        var receiver = new ChatTransport(Object::new, line -> fail(), key, (s, p) -> fail(), (s, p) -> fail(), clock::get);
+        sender.api().register(17, (s, p) -> fail());
+        receiver.api().register(17, (s, p) -> {
+            assertEquals("Alice", s);
+            delivered.add(p);
+        });
+
+        sender.api().send(17, message);
+        drain(sender, clock);
+        assertTrue(wire.size() > 1);
+        assertTrue(wire.stream().allMatch(line -> line.length() <= 256));
+        assertTrue(wire.stream().noneMatch(line -> line.contains("Krypt04Mcg") || line.contains("OpenPGP")));
+        var parser = new FragmentService();
+        byte[] first = Base64Url.decode(parser.parse(wire.getFirst()).payload());
+        sender.api().send(17, message);
+        int firstBatch = wire.size();
+        drain(sender, clock);
+        byte[] second = Base64Url.decode(parser.parse(wire.get(firstBatch)).payload());
+        assertFalse(Arrays.equals(Arrays.copyOf(first, 12), Arrays.copyOf(second, 12)));
+        var firstLines = new ArrayList<>(wire.subList(0, firstBatch));
+        Collections.reverse(firstLines);
+        firstLines.forEach(line -> receiver.receive("Alice", line));
+        assertEquals(1, delivered.size());
+        assertArrayEquals(message, delivered.getFirst());
+
+        receiver.receive("Alice", "a normal chat message");
+        wire.set(firstBatch, alter(wire.get(firstBatch)));
+        wire.subList(firstBatch, wire.size()).forEach(line -> receiver.receive("Alice", line));
+        assertEquals(1, delivered.size());
+        byte[] wrongKey = new byte[32];
+        wrongKey[0] = 1;
+        receiver.setKey(wrongKey);
+        firstLines.forEach(line -> receiver.receive("Alice", line));
+        assertEquals(1, delivered.size());
+        assertThrows(IllegalArgumentException.class, () -> sender.api().send(99, message));
+        assertThrows(IllegalArgumentException.class, () -> sender.api().register(17, (s, p) -> {}));
+        assertThrows(IllegalArgumentException.class, () -> sender.api().send(17, new byte[13_000]));
+    }
+
+    @Test
+    void boundsReassemblyAndKeepsSourcesSeparateWithoutEvictingProgress() {
+        var parser = new FragmentService();
+        var clock = new AtomicLong();
+        var receiver = new FragmentReassembler(clock::get);
+        var accepted = parser.fragment(new byte[400]);
+        var first = parser.parse(accepted.getFirst());
+        assertNull(receiver.accept("Alice", first));
+        for (int i = 0; i < 20; i++) {
+            var flood = parser.fragment(new byte[400]);
+            int index = i;
+            flood.forEach(line -> {
+                if (index < 4 || line.equals(flood.getFirst())) receiver.accept("Mallory", parser.parse(line));
+            });
+        }
+        byte[] decoded = null;
+        for (var line : accepted.subList(1, accepted.size())) {
+            assertNull(receiver.accept("Bob", parser.parse(line)));
+            decoded = receiver.accept("Alice", parser.parse(line));
+        }
+        assertArrayEquals(new byte[400], decoded);
+
+        assertNull(parser.parse("a".repeat(257)));
+        assertNull(parser.parse("0".repeat(32) + " 98 99 " + "a".repeat(216)));
+        assertNull(parser.parse("0".repeat(32) + " 00 02 a"));
+        assertNull(receiver.accept("Alice", first));
+        clock.addAndGet(120_000_000_000L);
+        accepted.subList(1, accepted.size()).forEach(line -> assertNull(receiver.accept("Alice", parser.parse(line))));
+    }
+
+    private static String alter(String line) {
+        int payload = line.lastIndexOf(' ') + 1;
+        return line.substring(0, payload) + (line.charAt(payload) == 'A' ? 'B' : 'A') + line.substring(payload + 1);
+    }
+
+    private static void drain(ChatTransport transport, AtomicLong clock) {
+        for (int i = 0; i < 20; i++) {
+            transport.tick();
+            clock.addAndGet(1_050_000_000L);
+        }
+    }
+}

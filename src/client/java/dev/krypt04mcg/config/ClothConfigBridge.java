@@ -55,6 +55,11 @@ public final class ClothConfigBridge {
         }
         AutoConfig.register(ClothKrypt04McgConfig.class, GsonConfigSerializer::new);
         AutoConfig.getConfigHolder(ClothKrypt04McgConfig.class).registerSaveListener((holder, config) -> {
+            try {
+                config.toCoreConfig().transportKey();
+            } catch (IllegalArgumentException invalid) {
+                return InteractionResult.FAIL;
+            }
             if (runtimeConfig != null) {
                 config.copyTo(runtimeConfig);
                 SAVE_LISTENERS.forEach(listener -> listener.accept(runtimeConfig));

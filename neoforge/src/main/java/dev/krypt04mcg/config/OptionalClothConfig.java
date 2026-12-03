@@ -39,9 +39,7 @@ public final class OptionalClothConfig {
      * @return the result described above
      */
     private static Krypt04McgConfig defaults() {
-        var config = new Krypt04McgConfig();
-        config.apiChannelCount = dev.krypt04mcg.channel.ChannelPoolConfig.load(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get());
-        return config;
+        return new Krypt04McgConfig();
     }
 
     /**

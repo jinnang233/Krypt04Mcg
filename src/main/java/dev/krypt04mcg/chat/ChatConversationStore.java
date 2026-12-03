@@ -91,12 +91,14 @@ public final class ChatConversationStore {
         record(player, message, true, false);
     }
 
-    /**
-     * Performs the outgoing group operation for the encrypted conversation history.
-     *
-     * @param group the group supplied to this operation
-     * @param message the message supplied to this operation
-     */
+    public synchronized void incomingGroup(String group, String message) {
+        record(group, message, false, true);
+    }
+
+    public synchronized void clearGroup() {
+        entries.removeIf(Entry::group);
+    }
+
     public synchronized void outgoingGroup(String group, String message) {
         record(group, message, true, true);
     }
@@ -184,7 +186,7 @@ public final class ChatConversationStore {
         }
         entries.add(new Entry(target.trim(), message, outgoing, Instant.now(), group));
         trim();
-        save();
+        if (!group) save();
     }
 
     /**
@@ -231,7 +233,7 @@ public final class ChatConversationStore {
             return;
         }
         try {
-            sensitiveFiles.writeString(historyFile, gson.toJson(entries, ENTRIES_TYPE));
+            sensitiveFiles.writeString(historyFile, gson.toJson(entries.stream().filter(entry -> !entry.group()).toList(), ENTRIES_TYPE));
         } catch (IOException ignored) {
             // Keep the in-memory conversation usable even if the cache file cannot be updated.
         }

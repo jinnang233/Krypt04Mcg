@@ -3,9 +3,11 @@
   "id": "krypt04mcg",
   "version": "${version}",
   "name": "Krypt04Mcg",
-  "description": "Post-quantum encrypted chat over Minecraft chat fragments.",
+  "description": "OpenPGP and MLS encrypted chat over Minecraft chat fragments.",
   "icon": "assets/krypt04mcg/icon.png",
-  "authors": ["Krypt04Mcg contributors"],
+  "authors": [
+    "Krypt04Mcg contributors"
+  ],
   "contact": {
     "sources": "https://github.com/jinnang233/Krypt04Mcg"
   },
@@ -17,9 +19,6 @@
     ],
     "modmenu": [
       "dev.krypt04mcg.config.Krypt04McgModMenu"
-    ],
-    "preLaunch": [
-      "dev.krypt04mcg.prelaunch.BcprovClasspathBootstrap"
     ]
   },
   "depends": {
@@ -34,9 +33,7 @@
   },
   "custom": {
     "modmenu": {
-      "links": {
-        
-      },
+      "links": {},
       "update_checker": false
     }
   }

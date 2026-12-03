@@ -104,7 +104,7 @@ jobs:
 
           ## Bouncy Castle
 
-          Dependency: \`org.bouncycastle:bcprov-jdk18on:${BOUNCY_CASTLE_VERSION}\`
+          Version: ${BOUNCY_CASTLE_VERSION} (bcprov, bcutil, bcpg and bcmls)
           Project: https://www.bouncycastle.org/
           License: MIT License / Bouncy Castle License
 
@@ -207,6 +207,7 @@ jobs:
           echo "tag=snapshot-$(date -u +'%Y%m%d-%H%M%S')" >> "$GITHUB_OUTPUT"
           echo "name=Snapshot $(date -u +'%Y-%m-%d %H:%M:%S UTC')" >> "$GITHUB_OUTPUT"
       - name: Generate latest json
+        id: release_metadata
         shell: bash
         env:
           REPO: ${{ github.repository }}
@@ -220,6 +221,10 @@ jobs:
           MOD_FABRIC_URL="https://github.com/${REPO}/releases/download/${TAG}/krypt04mcg-${MOD_VERSION_FABRIC}.jar"
           MOD_NEOFORGE_URL="https://github.com/${REPO}/releases/download/${TAG}/krypt04mcg-neoforge-${MOD_VERSION_NEOFORGE}.jar"
           SIGNATURE_POSTFIX=".sign"
+          case "$MOD_RELEASE_TYPE_FABRIC" in
+            alpha|beta) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
 
           version="${TAG#v}"
           jq -n \
@@ -359,6 +364,7 @@ jobs:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || steps.snapshot.outputs.tag }}
           name: ${{ github.ref_type == 'tag' && github.ref_name || steps.snapshot.outputs.name }}
           target_commitish: ${{ github.sha }}
+          prerelease: ${{ steps.release_metadata.outputs.prerelease == 'true' }}
           body_path: RELEASE_NOTE.md
           files: |
             release-artifacts/*.jar

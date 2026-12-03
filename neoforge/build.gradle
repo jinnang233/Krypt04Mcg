@@ -37,7 +37,9 @@ repositories {
  */
 dependencies {
     compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
-    implementation(jarJar("org.bouncycastle:bcprov-jdk18on:${bouncycastle_version}"))
+    ['bcprov', 'bcutil', 'bcpg', 'bcmls'].each { library ->
+        implementation(jarJar("org.bouncycastle:${library}-jdk18on:${bouncycastle_version}"))
+    }
     testImplementation platform("org.junit:junit-bom:${junit_version}")
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
@@ -64,31 +66,5 @@ processResources {
  */
 test { useJUnitPlatform() }
 
-// Exercise shared handshake regressions against this loader's chat entry point too.
-/**
- * Configures the named build task with the existing compilation, verification or packaging settings.
- */
-tasks.named('compileTestJava') {
-    classpath += tasks.named('compileJava').get().classpath
-    source(fileTree('../src/test/java') {
-        include 'dev/krypt04mcg/chat/HandshakeStateMachineTest.java'
-        include 'dev/krypt04mcg/chat/ChatSessionIdentityTest.java'
-        include 'dev/krypt04mcg/chat/FragmentSendQueueTest.java'
-        include 'dev/krypt04mcg/chat/ChatSendPolicyTest.java'
-        include 'dev/krypt04mcg/chat/ChatResendTrustTest.java'
-        include 'dev/krypt04mcg/chat/TransferProgressTrackerTest.java'
-        include 'dev/krypt04mcg/chat/ChatReceiveProgressTest.java'
-        include 'dev/krypt04mcg/fragment/FragmentServiceTest.java'
-        include 'dev/krypt04mcg/service/HandshakeFailureRecoveryTest.java'
-        include 'dev/krypt04mcg/service/HandshakeEpochCommitTest.java'
-        include 'dev/krypt04mcg/service/SessionServiceTest.java'
-        include 'dev/krypt04mcg/service/DataTransferServiceTest.java'
-        include 'dev/krypt04mcg/service/FileReceiveTaskTest.java'
-    })
-}
-/**
- * Configures the named build task with the existing compilation, verification or packaging settings.
- */
-tasks.named('test') {
-    classpath += tasks.named('compileJava').get().classpath
-}
+sourceSets.test.java.srcDir('../src/test/java')
+sourceSets.test.resources.srcDir('../src/test/resources')
