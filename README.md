@@ -34,6 +34,9 @@ Disconnecting, restarting or running `/k04m mls leave` clears MLS state. Since t
 
 ## Configuration and transport
 
+Direct OpenPGP chat uses the existing `krypt04mcg:chat_fragment` relay channel when the server advertises it to the client. A compatible relay plugin must forward the payload to an online recipient subscribed to that channel. When the channel is unavailable at enqueue time, the whole message uses ordinary chat. A relay failure during a batch does not retry it over public chat. The send HUD reports local submission; the relay does not acknowledge delivery. MLS and external Provider messages use ordinary chat.
+
+
 Optional Cloth Config exposes a v2 settings screen for selecting the post-quantum / post-quantum hybrid OpenPGP profile and MLS cipher suite, as well as transport and UI options. Its obfuscation-key field accepts 64 hex digits for 32 bytes of key material. Use the same key and algorithm settings on every participating client. Empty selects the published built-in key. Use an independently generated random key if you choose a custom key. The field is stored in local configuration, so handle that file accordingly.
 
 Messages are limited to 4,096 UTF-8 bytes for the built-in chat commands. The transport accepts up to 12 KiB including the outer envelope. It paces fragments to one every 1.05 seconds and caps outgoing work, first-fragment lifetime, and simultaneous reassemblies per sender and globally. Reassembly is source-bound. Plain chat remains visible and matching a fragment's shape is insufficient to invoke a Provider.
@@ -54,7 +57,7 @@ Both clients agree on an ID from 16 through 255. The Minecraft sender is transpo
 
 ## Upgrade from 0.x
 
-Install the v2 JAR on both clients. 0.x peers, the existing relay plugin and the reverse-forward extension cannot participate in v2 chat. Custom KEM keys, algorithm presets, peer pins, group/session state, cached messages and the old settings are left in their original location and are not read by v2. Create a fresh identity and verify contacts again. The new per-account files are under `config/krypt04mcg-v2/accounts/<account-id>/`. Conversation history is opt-in for direct chat. Group history is transient.
+Install the v2 JAR on both clients. 0.x clients and the reverse-forward extension cannot decode v2 chat. The relay plugin can carry opaque v2 fragments on its existing unicast channel. Custom KEM keys, algorithm presets, peer pins, group/session state, cached messages and the old settings are left in their original location and are not read by v2. Create a fresh identity and verify contacts again. The new per-account files are under `config/krypt04mcg-v2/accounts/<account-id>/`. Conversation history is opt-in for direct chat. Group history is transient.
 
 ## Build
 

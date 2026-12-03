@@ -23,6 +23,9 @@ import java.nio.file.Path;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import dev.krypt04mcg.protocol.ChatFragmentPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -39,6 +42,14 @@ public final class Krypt04McgMod implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        PayloadTypeRegistry.serverboundPlay().register(ChatFragmentPayload.TYPE, ChatFragmentPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ChatFragmentPayload.TYPE, ChatFragmentPayload.CODEC);
+        ClientPlayNetworking.registerGlobalReceiver(ChatFragmentPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> {
+                    if (chat != null && payload.version() == ChatFragmentPayload.VERSION) {
+                        chat.transport().receive(payload.peer(), payload.fragment());
+                    }
+                }));
         initialize(Minecraft.getInstance(), FabricLoader.getInstance().getConfigDir().resolve("krypt04mcg-v2"));
         CommandRegistrar.register(this);
         Krypt04McgKeyBindings.register(this);
@@ -76,6 +87,8 @@ public final class Krypt04McgMod implements ClientModInitializer {
                 connection.sendChat(line);
             }, this::showChatNotice, this::showCopyableExport);
             chat.transport().setProgressListener(progress);
+            chat.transport().setRelay(() -> client.getConnection() != null && ClientPlayNetworking.canSend(ChatFragmentPayload.TYPE),
+                    (target, line) -> ClientPlayNetworking.send(new ChatFragmentPayload(target, line, ChatFragmentPayload.VERSION)));
             hud = new TransferProgressHud(progress, config);
             OptionalClothConfig.registerSaveListener(updated -> {
                 ClientMessages.setMessagePrefix(updated.messagePrefix);

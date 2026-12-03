@@ -97,6 +97,51 @@ class ChatTransportTest {
     }
 
     @Test
+    void directChatChoosesOneRoutePerMessage() throws Exception {
+        var clock = new AtomicLong();
+        var chatLines = new ArrayList<String>();
+        var relayed = new ArrayList<String>();
+        var delivered = new ArrayList<byte[]>();
+        var available = new java.util.concurrent.atomic.AtomicBoolean(true);
+        var sender = new ChatTransport(() -> chatLines, chatLines::add, new byte[32],
+                (peer, packet) -> fail(), (peer, packet) -> fail(), clock::get);
+        var receiver = new ChatTransport(() -> relayed, line -> fail(), new byte[32],
+                (peer, packet) -> {
+                    assertEquals("Alice", peer);
+                    delivered.add(packet);
+                }, (peer, packet) -> fail(), clock::get);
+        sender.setRelay(available::get, (target, line) -> {
+            assertEquals("Bob", target);
+            relayed.add(line);
+        });
+        byte[] message = new byte[500];
+
+        sender.sendDirect(1, "Bob", message);
+        drain(sender, clock);
+        assertTrue(chatLines.isEmpty());
+        assertTrue(relayed.size() > 1);
+        relayed.forEach(line -> receiver.receive("Alice", line));
+        assertArrayEquals(message, delivered.getFirst());
+
+        available.set(false);
+        sender.sendDirect(1, "Bob", message);
+        available.set(true);
+        drain(sender, clock);
+        chatLines.forEach(line -> receiver.receive("Alice", line));
+        assertEquals(2, delivered.size());
+        assertArrayEquals(message, delivered.getLast());
+        chatLines.clear();
+
+        sender.sendDirect(1, "Bob", message);
+        sender.tick();
+        available.set(false);
+        clock.addAndGet(1_050_000_000L);
+        assertThrows(IllegalStateException.class, sender::tick);
+        drain(sender, clock);
+        assertTrue(chatLines.isEmpty());
+    }
+
+    @Test
     void reportsReceiveProgressForUniqueFragmentsAndTimeout() {
         var clock = new AtomicLong();
         var updates = new ArrayList<TransferProgressTracker.Update>();

@@ -24,7 +24,11 @@ The first repair batch restores receive HUD progress using the existing reassemb
 
 The second chat batch records the last 160 submitted chat fragments per connection for two minutes. Local echoes must match a submitted fragment. Incoming candidates remain visible until a fragment completes a valid envelope. This keeps ordinary shape-matching chat visible without buffering HUD lines. ChatSendService now emits translated queued, import, MLS status and failure notices. The language CI script and argument checks pass for all 24 locales. Loader builds hit the same dependency blockers. In-game chat display remains unverified.
 
-After the first-stage real-client acceptance, restore the existing chat-fragment Custom Payload relay in a separate batch, starting with direct chat and checking vanilla fallback. Then test in-game MLS enrollment, preserving approval and existing protocol bytes. Any work in Krypt04Mcg-plugin belongs on its own `v2` branch. Provider review and relocations into `common` follow the functional work.
+## Custom Payload repair
+
+Direct OpenPGP chat now selects the existing unicast `krypt04mcg:chat_fragment` channel when the connection advertises it. Both loader adapters share `common/src/main/java/dev/krypt04mcg/protocol/ChatFragmentPayload.java`. The peer + fragment + VarInt version layout matches the existing relay source. Version 2 carries v2 fragments and is checked by the receivers. The plugin repository was not edited. One route is chosen per batch, with vanilla chat selected only when the channel is absent at enqueue. Pacing and size limits are unchanged. MLS and external Provider traffic keep the ordinary chat route.
+
+All 45 shared tests passed, including route selection, reassembly and loss of relay mid-batch. Both loader builds still stop on dependency resolution before compiling these adapters. Actual Vanilla fallback, relay negotiation, and cross-loader delivery are pending. Validate each with two clients and a third non-recipient on the relay server. Start in-game MLS enrollment only after validating the transport. Any future relay plugin changes belong on that repository's own `v2` branch.
 
 ## Pending
 

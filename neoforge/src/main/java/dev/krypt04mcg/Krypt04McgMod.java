@@ -25,6 +25,11 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
+import dev.krypt04mcg.protocol.ChatFragmentPayload;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
@@ -45,6 +50,14 @@ public final class Krypt04McgMod {
 
     public Krypt04McgMod(IEventBus modBus, ModContainer container) {
         this.container = container;
+        modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("1").optional()
+                .playBidirectional(ChatFragmentPayload.TYPE, ChatFragmentPayload.CODEC, (payload, context) -> {}));
+        modBus.addListener((RegisterClientPayloadHandlersEvent event) ->
+                event.register(ChatFragmentPayload.TYPE, (payload, context) -> context.enqueueWork(() -> {
+                    if (chat != null && payload.version() == ChatFragmentPayload.VERSION) {
+                        chat.transport().receive(payload.peer(), payload.fragment());
+                    }
+                })));
         modBus.addListener((RegisterGuiLayersEvent event) -> event.registerAboveAll(
                 net.minecraft.resources.Identifier.fromNamespaceAndPath(MOD_ID, "transfer_progress"),
                 (graphics, delta) -> {
@@ -98,6 +111,11 @@ public final class Krypt04McgMod {
                 connection.sendChat(line);
             }, this::showChatNotice, this::showCopyableExport);
             chat.transport().setProgressListener(progress);
+            chat.transport().setRelay(() -> {
+                var connection = client.getConnection();
+                return connection != null && NetworkRegistry.hasChannel(connection, ChatFragmentPayload.TYPE.id());
+            }, (target, line) -> ClientPacketDistributor.sendToServer(
+                    new ChatFragmentPayload(target, line, ChatFragmentPayload.VERSION)));
             hud = new TransferProgressHud(progress, config);
             OptionalClothConfig.registerSaveListener(updated -> {
                 ClientMessages.setMessagePrefix(updated.messagePrefix);

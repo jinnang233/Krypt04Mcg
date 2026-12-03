@@ -81,7 +81,7 @@ public final class ChatSendService {
                 transport.api().send(MLS, mls.encrypt(text));
                 history.outgoingGroup(GROUP, text);
             } else {
-                transport.api().send(OPENPGP, pgp.encrypt(target, text));
+                transport.sendDirect(OPENPGP, target, pgp.encrypt(target, text));
                 history.outgoing(target, text);
             }
             notice.show("queued", target, config.showSentPlaintext ? " · " + text : "");

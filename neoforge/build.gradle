@@ -18,7 +18,7 @@ neoForge {
     mods { krypt04mcg { sourceSet(sourceSets.main) } }
 }
 
-sourceSets.main.java.srcDir('../src/main/java')
+sourceSets.main.java.srcDirs('../src/main/java', '../common/src/main/java')
 sourceSets.main.resources {
     srcDir('../src/main/resources')
     exclude('fabric.mod.json')

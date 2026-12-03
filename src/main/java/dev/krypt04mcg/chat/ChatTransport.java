@@ -14,6 +14,8 @@ import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -40,6 +42,8 @@ public final class ChatTransport {
     private Object echoConnection;
     private final Krypt04McgApi api;
     private SecretKeySpec key;
+    private BooleanSupplier relayAvailable = () -> false;
+    private BiConsumer<String, String> relaySender;
 
     public ChatTransport(Supplier<?> connection, Consumer<String> chat, byte[] key,
                          Krypt04McgApi.Provider openPgp, Krypt04McgApi.Provider mls) {
@@ -68,7 +72,29 @@ public final class ChatTransport {
         clear();
     }
 
+    public void setRelay(BooleanSupplier available, BiConsumer<String, String> sender) {
+        relayAvailable = available;
+        relaySender = sender;
+    }
+
+    void sendDirect(int provider, String recipient, byte[] message) throws GeneralSecurityException {
+        Consumer<String> route = this::sendLine;
+        if (relayAvailable.getAsBoolean()) {
+            route = line -> {
+                if (!relayAvailable.getAsBoolean()) {
+                    throw new IllegalStateException("The chat relay channel is no longer available");
+                }
+                relaySender.accept(recipient, line);
+            };
+        }
+        send(provider, message, route);
+    }
+
     private void send(int provider, byte[] message) throws GeneralSecurityException {
+        send(provider, message, this::sendLine);
+    }
+
+    private void send(int provider, byte[] message, Consumer<String> route) throws GeneralSecurityException {
         if (message.length == 0 || message.length > MAX_MESSAGE_BYTES) {
             throw new IllegalArgumentException("Protocol message exceeds Minecraft transport limits");
         }
@@ -78,7 +104,7 @@ public final class ChatTransport {
                 .putInt(MAGIC).put((byte) provider).put(message).array();
         byte[] sealed = cipher(Cipher.ENCRYPT_MODE, nonce).doFinal(plain);
         byte[] packet = ByteBuffer.allocate(NONCE + sealed.length).put(nonce).put(sealed).array();
-        outgoing.enqueue(fragments.fragment(packet), this::sendLine);
+        outgoing.enqueue(fragments.fragment(packet), route);
     }
 
     private void sendLine(String line) {

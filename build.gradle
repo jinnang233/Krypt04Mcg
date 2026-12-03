@@ -39,6 +39,8 @@ loom {
     }
 }
 
+sourceSets.client.java.srcDir('common/src/main/java')
+
 def bouncyCastleArtifacts = ['bcprov', 'bcutil', 'bcpg', 'bcmls']
 
 configurations {
