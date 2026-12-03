@@ -96,7 +96,7 @@ public final class Krypt04McgMod {
                 var connection = client.getConnection();
                 if (connection == null) throw new IllegalStateException("Not connected");
                 connection.sendChat(line);
-            }, this::system);
+            }, this::system, this::showMlsExport);
             chat.transport().setProgressListener(progress);
             hud = new TransferProgressHud(progress, config);
             OptionalClothConfig.registerSaveListener(updated -> {
@@ -144,12 +144,24 @@ public final class Krypt04McgMod {
         runUpdateCheck(client);
     }
 
+    private void showMlsExport(String hash, Path path) {
+        var copyableHash = Component.literal(hash).withStyle(style -> style
+                .withColor(ChatFormatting.AQUA)
+                .withUnderlined(true)
+                .withClickEvent(new ClickEvent.CopyToClipboard(hash)));
+        system(Component.empty().append(copyableHash).append("  " + path));
+    }
+
     private void system(String text) {
+        system(Component.literal(text));
+    }
+
+    private void system(Component content) {
         var client = Minecraft.getInstance();
         client.execute(() -> {
             if (client.gui != null) {
                 client.gui.hud.getChat().addClientSystemMessage(
-                        Component.literal(ClientMessages.messagePrefixWithSpace() + text));
+                        Component.literal(ClientMessages.messagePrefixWithSpace()).append(content));
             }
         });
     }

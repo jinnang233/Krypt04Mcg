@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -25,13 +26,16 @@ public final class ChatSendService {
     private final ChatConversationStore history;
     private final Krypt04McgConfig config;
     private final Consumer<String> notice;
+    private final BiConsumer<String, Path> mlsExportNotice;
     private final Path root;
 
     public ChatSendService(Path root, String owner, Krypt04McgConfig config, Supplier<?> connection,
-                           Consumer<String> sendChat, Consumer<String> notice) throws IOException {
+                           Consumer<String> sendChat, Consumer<String> notice,
+                           BiConsumer<String, Path> mlsExportNotice) throws IOException {
         this.root = root;
         this.config = config;
         this.notice = notice;
+        this.mlsExportNotice = mlsExportNotice;
         pgp = new OpenPgp(root, owner, config);
         mls = new MlsChat(config);
         history = new ChatConversationStore(root, () -> config.enableConversationHistory);
@@ -166,7 +170,7 @@ public final class ChatSendService {
     private void writeMlsFile(String name, byte[] bytes) throws Exception {
         Path path = root.resolve(name);
         SecureFiles.atomicWrite(path, bytes);
-        notice.accept(MlsChat.hash(bytes) + "  " + path);
+        mlsExportNotice.accept(MlsChat.hash(bytes), path);
     }
 
     private byte[] readMlsFile(String name) throws IOException {
