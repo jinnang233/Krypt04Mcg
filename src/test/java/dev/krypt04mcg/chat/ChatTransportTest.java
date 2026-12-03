@@ -118,7 +118,7 @@ class ChatTransportTest {
         byte[] message = new byte[500];
 
         sender.sendDirect(1, "Bob", message);
-        drain(sender, clock);
+        sender.tick();
         assertTrue(chatLines.isEmpty());
         assertTrue(relayed.size() > 1);
         relayed.forEach(line -> receiver.receive("Alice", line));
@@ -127,17 +127,23 @@ class ChatTransportTest {
         available.set(false);
         sender.sendDirect(1, "Bob", message);
         available.set(true);
+        sender.tick();
+        sender.tick();
+        assertEquals(1, chatLines.size(), "Ordinary chat still waits between fragments");
         drain(sender, clock);
         chatLines.forEach(line -> receiver.receive("Alice", line));
         assertEquals(2, delivered.size());
         assertArrayEquals(message, delivered.getLast());
         chatLines.clear();
 
+        int beforeFailure = relayed.size();
+        sender.setRelay(available::get, (target, line) -> {
+            relayed.add(line);
+            available.set(false);
+        });
         sender.sendDirect(1, "Bob", message);
-        sender.tick();
-        available.set(false);
-        clock.addAndGet(1_050_000_000L);
         assertThrows(IllegalStateException.class, sender::tick);
+        assertEquals(beforeFailure + 1, relayed.size());
         drain(sender, clock);
         assertTrue(chatLines.isEmpty());
     }

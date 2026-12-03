@@ -1,5 +1,7 @@
 package dev.krypt04mcg.chat;
 
+import dev.krypt04mcg.fragment.ChatTransferLimits;
+
 import java.util.ArrayDeque;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -10,20 +12,20 @@ import java.util.function.Supplier;
 
 /** Bounded, connection-bound queue, accessed only on the client thread. */
 final class FragmentSendQueue {
-    private static final int MAX_PENDING_FRAGMENTS = 80;
+    private static final int MAX_PENDING_FRAGMENTS = ChatTransferLimits.MAX_FRAGMENTS;
     private static final long PACING = 1_050_000_000L;
     private static final long DEADLINE = 115_000_000_000L;
     private final ArrayDeque<Delivery> pending = new ArrayDeque<>();
     private final Supplier<?> connection;
     private final LongSupplier clock;
-    private long nextSend;
+    private long nextChatSend;
     private long nextBatchId;
     private Consumer<TransferProgressTracker.Update> progress = ignored -> {};
 
     FragmentSendQueue(Supplier<?> connection, LongSupplier clock) {
         this.connection = connection;
         this.clock = clock;
-        this.nextSend = clock.getAsLong();
+        this.nextChatSend = clock.getAsLong();
     }
 
     boolean idleAndConnected() {
@@ -32,7 +34,7 @@ final class FragmentSendQueue {
         return current != null && pending.isEmpty();
     }
 
-    void enqueue(List<String> fragments, Consumer<String> sender) {
+    void enqueue(List<String> fragments, Consumer<String> sender, boolean pacedChat) {
         Object current = connection.get();
         discardStale(current);
         if (current == null) throw new IllegalStateException("Not connected to a server");
@@ -42,11 +44,14 @@ final class FragmentSendQueue {
         if (fragments.isEmpty()) return;
         Objects.requireNonNull(sender);
         long now = clock.getAsLong();
-        long duration = Math.max(0, nextSend - now) + (pending.size() + fragments.size() - 1L) * PACING;
+        long chatFragments = pending.stream().filter(delivery -> delivery.batch.pacedChat).count();
+        if (pacedChat) chatFragments += fragments.size();
+        long duration = chatFragments == 0 ? 0
+                : Math.max(0, nextChatSend - now) + (chatFragments - 1) * PACING;
         if (duration >= DEADLINE) {
             throw new IllegalStateException("Encrypted chat queue would exceed its deadline");
         }
-        Batch batch = new Batch(Long.toUnsignedString(++nextBatchId), fragments.size(), now);
+        Batch batch = new Batch(Long.toUnsignedString(++nextBatchId), fragments.size(), now, pacedChat);
         for (String fragment : fragments) {
             pending.addLast(new Delivery(current, sender,
                     fragment, batch));
@@ -61,9 +66,16 @@ final class FragmentSendQueue {
     void tick() {
         discardStale(connection.get());
         long now = clock.getAsLong();
-        if (pending.isEmpty() || now - nextSend < 0) return;
-        Delivery delivery = pending.removeFirst();
-        nextSend = now + PACING;
+        for (int sent = 0; sent < MAX_PENDING_FRAGMENTS && !pending.isEmpty(); sent++) {
+            Delivery delivery = pending.peekFirst();
+            if (delivery.batch.pacedChat && now - nextChatSend < 0) return;
+            pending.removeFirst();
+            if (delivery.batch.pacedChat) nextChatSend = now + PACING;
+            submit(delivery, now);
+        }
+    }
+
+    private void submit(Delivery delivery, long now) {
         try {
             if (now - delivery.batch.queuedAt >= DEADLINE) {
                 throw new IllegalStateException("Encrypted chat send deadline expired; send a new message");
@@ -106,12 +118,14 @@ final class FragmentSendQueue {
         private final String id;
         private final int total;
         private final long queuedAt;
+        private final boolean pacedChat;
         private int sent;
 
-        private Batch(String id, int total, long queuedAt) {
+        private Batch(String id, int total, long queuedAt, boolean pacedChat) {
             this.id = id;
             this.total = total;
             this.queuedAt = queuedAt;
+            this.pacedChat = pacedChat;
         }
     }
 

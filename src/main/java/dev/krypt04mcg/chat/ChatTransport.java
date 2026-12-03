@@ -78,23 +78,24 @@ public final class ChatTransport {
     }
 
     void sendDirect(int provider, String recipient, byte[] message) throws GeneralSecurityException {
-        Consumer<String> route = this::sendLine;
-        if (relayAvailable.getAsBoolean()) {
-            route = line -> {
-                if (!relayAvailable.getAsBoolean()) {
-                    throw new IllegalStateException("The chat relay channel is no longer available");
-                }
-                relaySender.accept(recipient, line);
-            };
+        if (!relayAvailable.getAsBoolean()) {
+            send(provider, message);
+            return;
         }
-        send(provider, message, route);
+        send(provider, message, line -> {
+            if (!relayAvailable.getAsBoolean()) {
+                throw new IllegalStateException("The chat relay channel is no longer available");
+            }
+            relaySender.accept(recipient, line);
+        }, false);
     }
 
     private void send(int provider, byte[] message) throws GeneralSecurityException {
-        send(provider, message, this::sendLine);
+        send(provider, message, this::sendLine, true);
     }
 
-    private void send(int provider, byte[] message, Consumer<String> route) throws GeneralSecurityException {
+    private void send(int provider, byte[] message, Consumer<String> route, boolean pacedChat)
+            throws GeneralSecurityException {
         if (message.length == 0 || message.length > MAX_MESSAGE_BYTES) {
             throw new IllegalArgumentException("Protocol message exceeds Minecraft transport limits");
         }
@@ -104,7 +105,7 @@ public final class ChatTransport {
                 .putInt(MAGIC).put((byte) provider).put(message).array();
         byte[] sealed = cipher(Cipher.ENCRYPT_MODE, nonce).doFinal(plain);
         byte[] packet = ByteBuffer.allocate(NONCE + sealed.length).put(nonce).put(sealed).array();
-        outgoing.enqueue(fragments.fragment(packet), route);
+        outgoing.enqueue(fragments.fragment(packet), route, pacedChat);
     }
 
     private void sendLine(String line) {

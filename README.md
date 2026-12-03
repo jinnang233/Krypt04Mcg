@@ -39,7 +39,7 @@ Direct OpenPGP chat uses the existing `krypt04mcg:chat_fragment` relay channel w
 
 Optional Cloth Config exposes a v2 settings screen for selecting the post-quantum / post-quantum hybrid OpenPGP profile and MLS cipher suite, as well as transport and UI options. Its obfuscation-key field accepts 64 hex digits for 32 bytes of key material. Use the same key and algorithm settings on every participating client. Empty selects the published built-in key. Use an independently generated random key if you choose a custom key. The field is stored in local configuration, so handle that file accordingly.
 
-Messages are limited to 4,096 UTF-8 bytes for the built-in chat commands. The transport accepts up to 12 KiB including the outer envelope. It paces fragments to one every 1.05 seconds and caps outgoing work, first-fragment lifetime, and simultaneous reassemblies per sender and globally. Reassembly is source-bound. Plain chat remains visible and matching a fragment's shape is insufficient to invoke a Provider.
+Messages are limited to 4,096 UTF-8 bytes for the built-in chat commands. The transport accepts up to 12 KiB including the outer envelope. Ordinary chat sends one fragment every 1.05 seconds. Custom Payload submits the bounded batch without an inter-fragment delay once it reaches the front of the queue. Server relay quotas still apply. The transport caps outgoing work, first-fragment lifetime, and simultaneous reassemblies per sender and globally. Reassembly is source-bound. Plain chat remains visible and matching a fragment's shape is insufficient to invoke a Provider.
 
 ## Provider API
 
