@@ -364,7 +364,6 @@ jobs:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || steps.snapshot.outputs.tag }}
           name: ${{ github.ref_type == 'tag' && github.ref_name || steps.snapshot.outputs.name }}
           target_commitish: ${{ github.sha }}
-          prerelease: ${{ steps.release_metadata.outputs.prerelease == 'true' }}
           body_path: RELEASE_NOTE.md
           files: |
             release-artifacts/*.jar
