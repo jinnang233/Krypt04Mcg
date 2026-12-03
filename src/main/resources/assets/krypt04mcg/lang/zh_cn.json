@@ -31,6 +31,8 @@
   "text.krypt04mcg.chat.invite_received": "收到 %s 的 MLS 邀请。",
   "text.krypt04mcg.chat.invite_accepted": "已接受 %s 的邀请。",
   "text.krypt04mcg.chat.invite_joined": "已加入由 %s 管理的 MLS 群组。",
+  "text.krypt04mcg.chat.remove_target": "编号 %s 不是其他成员的位置。请用 /k04m mls status 查看成员编号。",
+  "text.krypt04mcg.chat.remove_operator": "只有群组管理员可以移除成员。",
   "text.krypt04mcg.chat.group_updated": "MLS 群组已更新。",
   "text.krypt04mcg.chat.group_managed": "此群组使用游戏内邀请。",
   "text.krypt04mcg.warning.disclaimer": "Krypt04Mcg 是实验性项目。请勿在生产环境中使用，也不要用于保护敏感数据；使用前请尽量用 VirusTotal 扫描下载的文件。",

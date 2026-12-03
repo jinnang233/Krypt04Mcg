@@ -36,6 +36,22 @@ class ChatSendServiceTest {
     }
 
     @Test
+    void removeExplainsAnInactiveGroupOwnLeafAndEmptySlot() throws Exception {
+        var notices = new ArrayList<String>();
+        var chat = new ChatSendService(root, "Alice", new Krypt04McgConfig(), () -> null,
+                line -> fail(), (key, args) -> notices.add(key), (value, path) -> fail());
+
+        assertEquals(0, chat.removeMember(0));
+        assertEquals("group_inactive", notices.getLast());
+        assertEquals(1, chat.createGroup());
+        assertEquals(0, chat.removeMember(0));
+        assertEquals("remove_target", notices.getLast());
+        assertEquals(0, chat.removeMember(1));
+        assertEquals("remove_target", notices.getLast());
+        assertTrue(chat.hasGroup());
+    }
+
+    @Test
     void inviteExplainsMissingPrerequisitesAndCanBeRetried() throws Exception {
         var notices = new ArrayList<String>();
         var relayLines = new ArrayList<String>();

@@ -31,6 +31,8 @@
   "text.krypt04mcg.chat.invite_received": "MLS-inbjudan från %s.",
   "text.krypt04mcg.chat.invite_accepted": "Inbjudan från %s accepterad.",
   "text.krypt04mcg.chat.invite_joined": "Du gick med i MLS-gruppen som %s leder.",
+  "text.krypt04mcg.chat.remove_target": "Plats %s tillhör ingen annan medlem. Använd /k04m mls status.",
+  "text.krypt04mcg.chat.remove_operator": "Bara gruppadministratören kan ta bort medlemmar.",
   "text.krypt04mcg.chat.group_updated": "MLS-gruppen har uppdaterats.",
   "text.krypt04mcg.chat.group_managed": "Använd inbjudningar i spelet för den här gruppen.",
   "text.krypt04mcg.warning.disclaimer": "Krypt04Mcg är experimentellt. Använd det inte i produktionsmiljö eller för att skydda känsliga data; skanna nedladdade artefakter med VirusTotal före användning.",

@@ -120,7 +120,9 @@ final class MlsInvites {
     }
 
     void remove(int leaf) throws Exception {
-        if (!hosting || !members.containsKey(leaf)) throw new IOException("Only the group operator can remove a member");
+        if (!hosting) throw new Refused("remove_operator");
+        if (!members.containsKey(leaf)) throw new Refused("remove_target", leaf);
+        requireRelay();
         var change = mls.remove(leaf);
         transport.sendControls(commits(UUID.randomUUID(), change.commit()));
         change.activate().run();

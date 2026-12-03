@@ -189,11 +189,15 @@ public final class MlsChat {
     public Change remove(int leaf) throws Exception {
         Group current = requireGroup();
         requireMatchingSuite(current);
-        if (leaf < 0 || leaf >= current.getTree().getSize().leafCount() || leaf == current.getIndex().value()
-                || current.getTree().getLeafNode(new LeafIndex(leaf)) == null) {
+        if (!canRemove(leaf)) {
             throw new IllegalArgumentException("Expected another member's occupied leaf index");
         }
         return commit(Proposal.remove(new LeafIndex(leaf)));
+    }
+
+    public boolean canRemove(int leaf) {
+        return group != null && leaf >= 0 && leaf < group.getTree().getSize().leafCount()
+                && leaf != group.getIndex().value() && group.getTree().getLeafNode(new LeafIndex(leaf)) != null;
     }
 
     private Change commit(Proposal proposal) throws Exception {

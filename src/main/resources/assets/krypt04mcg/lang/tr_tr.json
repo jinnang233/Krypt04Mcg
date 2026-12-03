@@ -31,6 +31,8 @@
   "text.krypt04mcg.chat.invite_received": "%s adlı oyuncudan MLS daveti.",
   "text.krypt04mcg.chat.invite_accepted": "%s adlı oyuncunun daveti kabul edildi.",
   "text.krypt04mcg.chat.invite_joined": "%s adlı oyuncunun MLS grubuna katıldınız.",
+  "text.krypt04mcg.chat.remove_target": "%s konumunda başka bir üye yok. /k04m mls status komutunu kullanın.",
+  "text.krypt04mcg.chat.remove_operator": "Yalnızca grup yöneticisi üyeleri çıkarabilir.",
   "text.krypt04mcg.chat.group_updated": "MLS grubu güncellendi.",
   "text.krypt04mcg.chat.group_managed": "Bu grup için oyun içi davetleri kullanın.",
   "text.krypt04mcg.warning.disclaimer": "Krypt04Mcg deneyseldir. Üretimde veya hassas verileri korumak için kullanma; kullanmadan önce indirilen dosyaları VirusTotal ile tara.",

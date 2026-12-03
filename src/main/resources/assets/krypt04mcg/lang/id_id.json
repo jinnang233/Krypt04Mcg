@@ -31,6 +31,8 @@
   "text.krypt04mcg.chat.invite_received": "Undangan MLS dari %s.",
   "text.krypt04mcg.chat.invite_accepted": "Undangan dari %s diterima.",
   "text.krypt04mcg.chat.invite_joined": "Bergabung dengan grup MLS milik %s.",
+  "text.krypt04mcg.chat.remove_target": "Posisi %s bukan milik anggota lain. Gunakan /k04m mls status.",
+  "text.krypt04mcg.chat.remove_operator": "Hanya pengelola grup yang dapat mengeluarkan anggota.",
   "text.krypt04mcg.chat.group_updated": "Grup MLS diperbarui.",
   "text.krypt04mcg.chat.group_managed": "Gunakan undangan dalam gim untuk grup ini.",
   "text.krypt04mcg.warning.disclaimer": "Krypt04Mcg masih eksperimental. Jangan gunakan dalam produksi atau untuk melindungi data sensitif; pindai artefak yang diunduh dengan VirusTotal sebelum digunakan.",

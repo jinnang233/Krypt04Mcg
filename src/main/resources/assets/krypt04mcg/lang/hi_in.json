@@ -31,6 +31,8 @@
   "text.krypt04mcg.chat.invite_received": "%s से MLS आमंत्रण।",
   "text.krypt04mcg.chat.invite_accepted": "%s का आमंत्रण स्वीकार किया।",
   "text.krypt04mcg.chat.invite_joined": "%s के MLS समूह में शामिल हुए।",
+  "text.krypt04mcg.chat.remove_target": "स्थान %s किसी अन्य सदस्य का नहीं है। /k04m mls status चलाएँ।",
+  "text.krypt04mcg.chat.remove_operator": "केवल समूह संचालक सदस्यों को हटा सकता है।",
   "text.krypt04mcg.chat.group_updated": "MLS समूह अपडेट हुआ।",
   "text.krypt04mcg.chat.group_managed": "इस समूह के लिए गेम के भीतर आमंत्रण का उपयोग करें।",
   "text.krypt04mcg.warning.disclaimer": "Krypt04Mcg प्रयोगात्मक है। इसका उपयोग उत्पादन में या संवेदनशील डेटा की सुरक्षा के लिए न करें; उपयोग से पहले डाउनलोड किए गए आर्टिफ़ैक्ट को VirusTotal से स्कैन करें।",

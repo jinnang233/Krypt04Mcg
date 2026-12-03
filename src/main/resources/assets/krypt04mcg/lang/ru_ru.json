@@ -31,6 +31,8 @@
   "text.krypt04mcg.chat.invite_received": "Приглашение MLS от игрока %s.",
   "text.krypt04mcg.chat.invite_accepted": "Приглашение от игрока %s принято.",
   "text.krypt04mcg.chat.invite_joined": "Выполнен вход в группу MLS игрока %s.",
+  "text.krypt04mcg.chat.remove_target": "Позиция %s не занята другим участником. Используйте /k04m mls status.",
+  "text.krypt04mcg.chat.remove_operator": "Удалять участников может только администратор группы.",
   "text.krypt04mcg.chat.group_updated": "Группа MLS обновлена.",
   "text.krypt04mcg.chat.group_managed": "Используйте внутриигровые приглашения для этой группы.",
   "text.krypt04mcg.warning.disclaimer": "Krypt04Mcg — экспериментальный мод. Не используйте его в производственной среде или для защиты конфиденциальных данных; перед использованием проверяйте загруженные артефакты на VirusTotal.",

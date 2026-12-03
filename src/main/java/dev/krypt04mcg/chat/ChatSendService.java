@@ -144,6 +144,14 @@ public final class ChatSendService {
     }
 
     public int removeMember(int leaf) {
+        if (!mls.active()) {
+            notice.show("group_inactive");
+            return 0;
+        }
+        if (!mls.canRemove(leaf)) {
+            notice.show("remove_target", leaf);
+            return 0;
+        }
         if (invites.managed()) return run(() -> invites.remove(leaf));
         return run(() -> saveChange(mls.remove(leaf)));
     }

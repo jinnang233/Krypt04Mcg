@@ -31,6 +31,8 @@
   "text.krypt04mcg.chat.invite_received": "Invitación MLS de %s.",
   "text.krypt04mcg.chat.invite_accepted": "Aceptaste la invitación de %s.",
   "text.krypt04mcg.chat.invite_joined": "Te uniste al grupo MLS de %s.",
+  "text.krypt04mcg.chat.remove_target": "La posición %s no pertenece a otro miembro. Usa /k04m mls status.",
+  "text.krypt04mcg.chat.remove_operator": "Solo el administrador del grupo puede expulsar miembros.",
   "text.krypt04mcg.chat.group_updated": "Grupo MLS actualizado.",
   "text.krypt04mcg.chat.group_managed": "Usa las invitaciones del juego para este grupo.",
   "text.krypt04mcg.warning.disclaimer": "Krypt04Mcg es experimental. No lo uses en producción ni para proteger datos sensibles; escanea los archivos descargados con VirusTotal antes de usarlos.",

@@ -31,6 +31,8 @@
   "text.krypt04mcg.chat.invite_received": "Lời mời MLS từ %s.",
   "text.krypt04mcg.chat.invite_accepted": "Đã chấp nhận lời mời của %s.",
   "text.krypt04mcg.chat.invite_joined": "Đã tham gia nhóm MLS của %s.",
+  "text.krypt04mcg.chat.remove_target": "Vị trí %s không thuộc về thành viên khác. Hãy dùng /k04m mls status.",
+  "text.krypt04mcg.chat.remove_operator": "Chỉ quản trị viên nhóm mới có thể xóa thành viên.",
   "text.krypt04mcg.chat.group_updated": "Đã cập nhật nhóm MLS.",
   "text.krypt04mcg.chat.group_managed": "Hãy dùng lời mời trong trò chơi cho nhóm này.",
   "text.krypt04mcg.warning.disclaimer": "Krypt04Mcg vẫn đang trong giai đoạn thử nghiệm. Không dùng trong môi trường thực tế hoặc để bảo vệ dữ liệu nhạy cảm; hãy quét các tệp tải xuống bằng VirusTotal trước khi sử dụng.",

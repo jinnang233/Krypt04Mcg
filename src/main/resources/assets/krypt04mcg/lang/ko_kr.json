@@ -31,6 +31,8 @@
   "text.krypt04mcg.chat.invite_received": "%s님의 MLS 초대입니다.",
   "text.krypt04mcg.chat.invite_accepted": "%s님의 초대를 수락했습니다.",
   "text.krypt04mcg.chat.invite_joined": "%s님의 MLS 그룹에 가입했습니다.",
+  "text.krypt04mcg.chat.remove_target": "슬롯 %s에 다른 멤버가 없습니다. /k04m mls status로 확인하세요.",
+  "text.krypt04mcg.chat.remove_operator": "그룹 관리자만 멤버를 제거할 수 있습니다.",
   "text.krypt04mcg.chat.group_updated": "MLS 그룹이 업데이트되었습니다.",
   "text.krypt04mcg.chat.group_managed": "이 그룹에서는 게임 내 초대를 사용하세요.",
   "text.krypt04mcg.warning.disclaimer": "Krypt04Mcg는 실험적인 프로젝트입니다. 프로덕션 환경이나 민감한 데이터 보호에 사용하지 마세요. 사용 전에 다운로드한 파일을 VirusTotal로 스캔하세요.",

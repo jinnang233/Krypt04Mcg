@@ -31,6 +31,8 @@
   "text.krypt04mcg.chat.invite_received": "دعوة MLS من %s.",
   "text.krypt04mcg.chat.invite_accepted": "قُبلت دعوة %s.",
   "text.krypt04mcg.chat.invite_joined": "انضممت إلى مجموعة %s.",
+  "text.krypt04mcg.chat.remove_target": "الموضع %s ليس موضع عضو آخر. استخدم /k04m mls status.",
+  "text.krypt04mcg.chat.remove_operator": "مشرف المجموعة وحده يمكنه إزالة الأعضاء.",
   "text.krypt04mcg.chat.group_updated": "حُدّثت مجموعة MLS.",
   "text.krypt04mcg.chat.group_managed": "استخدم الدعوات داخل اللعبة لهذه المجموعة.",
   "text.krypt04mcg.warning.disclaimer": "Krypt04Mcg إصدار تجريبي. لا تستخدمه في بيئة الإنتاج أو لحماية بيانات حساسة؛ افحص الملفات التي تم تنزيلها باستخدام VirusTotal قبل الاستخدام.",

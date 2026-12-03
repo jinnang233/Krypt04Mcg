@@ -31,6 +31,8 @@
   "text.krypt04mcg.chat.invite_received": "Πρόσκληση MLS από τον παίκτη %s.",
   "text.krypt04mcg.chat.invite_accepted": "Αποδεχτήκατε την πρόσκληση του παίκτη %s.",
   "text.krypt04mcg.chat.invite_joined": "Μπήκατε στην ομάδα του παίκτη %s.",
+  "text.krypt04mcg.chat.remove_target": "Η θέση %s δεν ανήκει σε άλλο μέλος. Χρησιμοποιήστε /k04m mls status.",
+  "text.krypt04mcg.chat.remove_operator": "Μόνο ο διαχειριστής της ομάδας μπορεί να αφαιρεί μέλη.",
   "text.krypt04mcg.chat.group_updated": "Η ομάδα MLS ενημερώθηκε.",
   "text.krypt04mcg.chat.group_managed": "Χρησιμοποιήστε προσκλήσεις μέσα στο παιχνίδι για αυτή την ομάδα.",
   "text.krypt04mcg.warning.disclaimer": "Το Krypt04Mcg είναι πειραματικό. Μην το χρησιμοποιείτε σε παραγωγικό περιβάλλον ή για την προστασία ευαίσθητων δεδομένων· σαρώστε τα ληφθέντα αρχεία με το VirusTotal πριν από τη χρήση.",
