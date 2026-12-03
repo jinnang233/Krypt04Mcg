@@ -201,4 +201,105 @@ class OpenPgpTest {
         switchConfig.openPgpAlgorithm = null;
         assertThrows(IllegalArgumentException.class, switched::exportKey);
     }
+
+    @Test
+    void toleratesClockSkewPersistsReplayCacheAndAvoidsKeyExpiration() throws Exception {
+        Instant base = Instant.now();
+        var alice = new OpenPgp(root.resolve("alice"), "Alice", Clock.fixed(base.minusSeconds(120), ZoneOffset.UTC));
+        var bobSetup = new OpenPgp(root.resolve("bob"), "Bob", Clock.fixed(base.minusSeconds(120), ZoneOffset.UTC));
+        String aliceFp = alice.exportKey();
+        String bobFp = bobSetup.exportKey();
+        Files.copy(root.resolve("alice/public.asc"), root.resolve("bob/contact.asc"));
+        Files.copy(root.resolve("bob/public.asc"), root.resolve("alice/contact.asc"));
+        alice.importContact("Bob", bobFp);
+        bobSetup.importContact("Alice", aliceFp);
+
+        var bobBehind = new OpenPgp(root.resolve("bob"), "Bob", Clock.fixed(base.minusSeconds(30), ZoneOffset.UTC));
+        byte[] message = alice.encrypt("Bob", "skewed clock ok");
+        assertEquals("skewed clock ok", bobBehind.decrypt("Alice", message));
+
+        // Replay is rejected even after restarting OpenPgp and near the end of the 5m + skew window.
+        var bobRestarted = new OpenPgp(root.resolve("bob"), "Bob", Clock.fixed(base.minusSeconds(10), ZoneOffset.UTC));
+        assertNull(bobRestarted.decrypt("Alice", message));
+        var bobNearExpiry = new OpenPgp(root.resolve("bob"), "Bob", Clock.fixed(base.plusSeconds(290), ZoneOffset.UTC));
+        assertNull(bobNearExpiry.decrypt("Alice", message));
+
+        // Beyond 60s future skew is rejected.
+        var bobTooFarBehind = new OpenPgp(root.resolve("bob"), "Bob", Clock.fixed(base.minusSeconds(65), ZoneOffset.UTC));
+        assertNull(bobTooFarBehind.decrypt("Alice", alice.encrypt("Bob", "too far in future")));
+
+        // Generated certificates do not expire after 5 years.
+        var api = new BcOpenPGPApi();
+        var aliceCert = api.readKeyOrCertificate().parseCertificate(Files.readAllBytes(root.resolve("alice/public.asc")));
+        assertNull(aliceCert.getExpirationTime());
+        Instant tenYearsLater = base.plus(java.time.Duration.ofDays(3650));
+        var aliceFuture = new OpenPgp(root.resolve("alice"), "Alice", Clock.fixed(tenYearsLater, ZoneOffset.UTC));
+        var bobFuture = new OpenPgp(root.resolve("bob"), "Bob", Clock.fixed(tenYearsLater, ZoneOffset.UTC));
+        assertEquals(aliceFp, aliceFuture.exportKey());
+        assertEquals(bobFp, bobFuture.exportKey());
+    }
+
+    @Test
+    void enforcesPerAlgorithmTextLimitsAndRejectsUnsafeText() throws Exception {
+        for (var algorithm : OpenPgp.Algorithm.values()) {
+            Path pairRoot = root.resolve("limits-" + algorithm.name().toLowerCase(java.util.Locale.ROOT));
+            var alice = new OpenPgp(pairRoot.resolve("alice"), "Alice", algorithm);
+            var bob = new OpenPgp(pairRoot.resolve("bob"), "Bob", algorithm);
+            String aliceFp = alice.exportKey();
+            String bobFp = bob.exportKey();
+            Files.copy(pairRoot.resolve("alice/public.asc"), pairRoot.resolve("bob/contact.asc"));
+            Files.copy(pairRoot.resolve("bob/public.asc"), pairRoot.resolve("alice/contact.asc"));
+            alice.importContact("Bob", bobFp);
+            bob.importContact("Alice", aliceFp);
+
+            String maxText = "a".repeat(algorithm.maxTextBytes());
+            byte[] packet = alice.encrypt("Bob", maxText);
+            assertTrue(packet.length <= dev.krypt04mcg.chat.ChatTransport.MAX_MESSAGE_BYTES,
+                    algorithm + " packet length " + packet.length + " exceeded transport limit");
+            assertEquals(maxText, bob.decrypt("Alice", packet));
+            assertThrows(IllegalArgumentException.class, () -> alice.encrypt("Bob", maxText + "a"));
+        }
+
+        assertThrows(IllegalArgumentException.class, () -> OpenPgp.textBytes("color \u00A7ccode"));
+        assertThrows(IllegalArgumentException.class, () -> OpenPgp.textBytes("bidi \u202Eoverride"));
+        assertThrows(IllegalArgumentException.class, () -> OpenPgp.textBytes("isolate \u2066text"));
+        assertThrows(IllegalArgumentException.class, () -> OpenPgp.textBytes("lone \uD800surrogate"));
+    }
+
+    @Test
+    void isolatesContactsPerAlgorithmProfile() throws Exception {
+        var aliceConfig = new dev.krypt04mcg.config.Krypt04McgConfig();
+        var bobConfig = new dev.krypt04mcg.config.Krypt04McgConfig();
+        var alice = new OpenPgp(root.resolve("iso-alice"), "Alice", aliceConfig);
+        var bob = new OpenPgp(root.resolve("iso-bob"), "Bob", bobConfig);
+
+        // Exchange keys under DEFAULT.
+        String aliceDefaultFp = alice.exportKey();
+        String bobDefaultFp = bob.exportKey();
+        Files.copy(root.resolve("iso-alice/public.asc"), root.resolve("iso-bob/contact.asc"));
+        Files.copy(root.resolve("iso-bob/public.asc"), root.resolve("iso-alice/contact.asc"));
+        alice.importContact("Bob", bobDefaultFp);
+        bob.importContact("Alice", aliceDefaultFp);
+        assertEquals(java.util.List.of("bob"), alice.contacts());
+
+        // Switch to another profile: contacts list is isolated and importing does not overwrite DEFAULT.
+        aliceConfig.openPgpAlgorithm = OpenPgp.Algorithm.MLDSA87_ED448_MLKEM1024_X448;
+        bobConfig.openPgpAlgorithm = OpenPgp.Algorithm.MLDSA87_ED448_MLKEM1024_X448;
+        assertTrue(alice.contacts().isEmpty());
+        String aliceL5Fp = alice.exportKey();
+        String bobL5Fp = bob.exportKey();
+        Files.copy(root.resolve("iso-alice/public.asc"), root.resolve("iso-bob/contact.asc"),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        Files.copy(root.resolve("iso-bob/public.asc"), root.resolve("iso-alice/contact.asc"),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        alice.importContact("Bob", bobL5Fp);
+        bob.importContact("Alice", aliceL5Fp);
+        assertEquals("level 5", bob.decrypt("Alice", alice.encrypt("Bob", "level 5")));
+
+        // Switch back to DEFAULT: original contact still works without re-importing.
+        aliceConfig.openPgpAlgorithm = OpenPgp.Algorithm.DEFAULT;
+        bobConfig.openPgpAlgorithm = OpenPgp.Algorithm.DEFAULT;
+        assertEquals(java.util.List.of("bob"), alice.contacts());
+        assertEquals("back to default", bob.decrypt("Alice", alice.encrypt("Bob", "back to default")));
+    }
 }
