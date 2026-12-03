@@ -18,6 +18,12 @@ MLS uses bcmls's draft private-use suite `0xF009` (X-Wing, ChaCha20-Poly1305, HK
 
 Fabric embeds the four BC artifacts byte-for-byte as resources and adds the extracted JARs to the class path at prelaunch. This restores the loading path introduced by `50de357` and keeps those signed JARs outside Loom Jar-in-Jar processing. Gradle unit tests use the ordinary test class path. NeoForge continues to use its own JarJar mechanism.
 
+## Chat experience repair
+
+The first repair batch restores receive HUD progress using the existing reassembler and tracker, adds a separate receive toggle, and reuses the MLS export callback for copyable OpenPGP fingerprints. “Reassembled” describes transport completion before provider authentication. Shared Java tests pass (44), including duplicate fragments, sender isolation and receive expiry. Fabric still stops at Loom 1.19.2 resolution and NeoForge receives HTTP 403 for NeoForm Runtime 2.0.31. Verify both HUDs and clipboard behavior in real clients before marking the batch accepted.
+
+Next, finish echo handling and localization for active commands. Restore the existing chat-fragment Custom Payload relay in a separate batch, starting with direct chat and checking vanilla fallback. Then test in-game MLS enrollment, preserving approval and existing protocol bytes. Any work in Krypt04Mcg-plugin belongs on its own `v2` branch. Provider review and relocations into `common` follow the functional work.
+
 ## Pending
 
 Both Gradle builds were attempted. Fabric stops before compilation while resolving Fabric Loom 1.19.2. NeoForge stops at `createMinecraftArtifacts` resolving `neoform-runtime:2.0.31`. The cloud proxy returned HTTP 403 for the relevant dependency hosts. Loader compilation, dependency embedding, the NeoForge-specific Cloth Config test, Windows storage and real cross-loader Minecraft traffic are unverified. The environment onboarding draft already includes the necessary additional domains. No production-readiness or audit claim is made.

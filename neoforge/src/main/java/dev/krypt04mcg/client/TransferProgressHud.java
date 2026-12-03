@@ -34,8 +34,13 @@ public final class TransferProgressHud {
         int width = Math.min(220, graphics.guiWidth() - 16);
         int availableRows = Math.min(4, (graphics.guiHeight() - 64) / 36);
         if (width < 100 || availableRows <= 0) return;
-        if (!config.showProgress) return;
-        var rows = tracker.snapshot(TransferProgressTracker.Direction.SEND);
+        var rows = new java.util.ArrayList<TransferProgressTracker.Update>();
+        if (config.showReceiveProgress) {
+            rows.addAll(tracker.snapshot(TransferProgressTracker.Direction.RECEIVE).stream().limit(2).toList());
+        }
+        if (config.showProgress) {
+            rows.addAll(tracker.snapshot(TransferProgressTracker.Direction.SEND).stream().limit(2).toList());
+        }
         int x = graphics.guiWidth() - width - 8;
         int y = 56;
         for (var row : rows.stream().limit(availableRows).toList()) {
@@ -49,12 +54,14 @@ public final class TransferProgressHud {
             int filled = (int) ((long) (width - 12) * row.completed() / row.total());
             if (filled > 0) graphics.fill(x + 6, y + 27, x + 6 + filled, y + 31, color);
             graphics.nextStratum();
-            String title = I18n.get("text.krypt04mcg.gui.title");
+            boolean receiving = row.direction() == TransferProgressTracker.Direction.RECEIVE;
+            String titleKey = receiving ? "receive" : "send";
+            String title = I18n.get("text.krypt04mcg.progress." + titleKey, row.peer());
             graphics.text(client.font, client.font.plainSubstrByWidth(title, width - 12), x + 6, y + 4, 0xFFFFFFFF, false);
             String counts = row.percent() + "% (" + row.completed() + "/" + row.total() + ")";
             graphics.text(client.font, counts, x + 6, y + 15, 0xFFCAD5DF, false);
             String statusKey = row.status() == TransferProgressTracker.Status.COMPLETE
-                    ? "send_complete" : row.status().name().toLowerCase(java.util.Locale.ROOT);
+                    ? titleKey + "_complete" : row.status().name().toLowerCase(java.util.Locale.ROOT);
             String status = client.font.plainSubstrByWidth(I18n.get("text.krypt04mcg.progress." + statusKey),
                     Math.max(0, width - client.font.width(counts) - 24));
             graphics.text(client.font, status, x + width - 6 - client.font.width(status), y + 15, color, false);

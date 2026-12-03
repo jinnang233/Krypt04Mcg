@@ -13,6 +13,7 @@ public final class Krypt04McgConfig {
     public MlsChat.Algorithm mlsAlgorithm = MlsChat.Algorithm.DEFAULT;
     public String obfuscationKey = "";
     public boolean showProgress = true;
+    public boolean showReceiveProgress = true;
     public boolean showSentPlaintext = true;
     public boolean enableConversationHistory = false;
     public boolean enableUpdateCheck = true;

@@ -14,6 +14,7 @@ public final class ClothKrypt04McgConfig implements ConfigData {
     public MlsChat.Algorithm mlsAlgorithm = MlsChat.Algorithm.DEFAULT;
     public String obfuscationKey = "";
     public boolean showProgress = true;
+    public boolean showReceiveProgress = true;
     public boolean showSentPlaintext = true;
     public boolean enableConversationHistory = false;
     public boolean enableUpdateCheck = true;
@@ -41,6 +42,7 @@ public final class ClothKrypt04McgConfig implements ConfigData {
         config.mlsAlgorithm = mlsAlgorithm;
         config.obfuscationKey = obfuscationKey;
         config.showProgress = showProgress;
+        config.showReceiveProgress = showReceiveProgress;
         config.showSentPlaintext = showSentPlaintext;
         config.enableConversationHistory = enableConversationHistory;
         config.enableUpdateCheck = enableUpdateCheck;

@@ -96,7 +96,7 @@ public final class Krypt04McgMod {
                 var connection = client.getConnection();
                 if (connection == null) throw new IllegalStateException("Not connected");
                 connection.sendChat(line);
-            }, this::system, this::showMlsExport);
+            }, this::system, this::showCopyableExport);
             chat.transport().setProgressListener(progress);
             hud = new TransferProgressHud(progress, config);
             OptionalClothConfig.registerSaveListener(updated -> {
@@ -144,7 +144,7 @@ public final class Krypt04McgMod {
         runUpdateCheck(client);
     }
 
-    private void showMlsExport(String hash, Path path) {
+    private void showCopyableExport(String hash, Path path) {
         var copyableHash = Component.literal(hash).withStyle(style -> style
                 .withColor(ChatFormatting.AQUA)
                 .withUnderlined(true)

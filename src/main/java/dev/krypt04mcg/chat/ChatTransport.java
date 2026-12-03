@@ -129,6 +129,7 @@ public final class ChatTransport {
 
     public void setProgressListener(Consumer<TransferProgressTracker.Update> listener) {
         outgoing.setProgressListener(listener);
+        incoming.setProgressListener(listener);
     }
 
     public void clear() {

@@ -26,16 +26,16 @@ public final class ChatSendService {
     private final ChatConversationStore history;
     private final Krypt04McgConfig config;
     private final Consumer<String> notice;
-    private final BiConsumer<String, Path> mlsExportNotice;
+    private final BiConsumer<String, Path> exportNotice;
     private final Path root;
 
     public ChatSendService(Path root, String owner, Krypt04McgConfig config, Supplier<?> connection,
                            Consumer<String> sendChat, Consumer<String> notice,
-                           BiConsumer<String, Path> mlsExportNotice) throws IOException {
+                           BiConsumer<String, Path> exportNotice) throws IOException {
         this.root = root;
         this.config = config;
         this.notice = notice;
-        this.mlsExportNotice = mlsExportNotice;
+        this.exportNotice = exportNotice;
         pgp = new OpenPgp(root, owner, config);
         mls = new MlsChat(config);
         history = new ChatConversationStore(root, () -> config.enableConversationHistory);
@@ -85,7 +85,7 @@ public final class ChatSendService {
     }
 
     public int exportKey() {
-        return run(() -> notice.accept(pgp.exportKey() + "  " + root.resolve("public.asc")));
+        return run(() -> exportNotice.accept(pgp.exportKey(), root.resolve("public.asc")));
     }
 
     public int importContact(String player, String fingerprint) {
@@ -170,7 +170,7 @@ public final class ChatSendService {
     private void writeMlsFile(String name, byte[] bytes) throws Exception {
         Path path = root.resolve(name);
         SecureFiles.atomicWrite(path, bytes);
-        mlsExportNotice.accept(MlsChat.hash(bytes), path);
+        exportNotice.accept(MlsChat.hash(bytes), path);
     }
 
     private byte[] readMlsFile(String name) throws IOException {

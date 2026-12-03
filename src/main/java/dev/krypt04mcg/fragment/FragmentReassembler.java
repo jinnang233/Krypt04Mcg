@@ -1,11 +1,14 @@
 package dev.krypt04mcg.fragment;
 
+import dev.krypt04mcg.chat.TransferProgressTracker;
+import dev.krypt04mcg.chat.TransferProgressTracker.Status;
 import dev.krypt04mcg.model.Fragment;
 import dev.krypt04mcg.util.Base64Url;
 
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /** This accepts only fragments returned by FragmentService.parse. */
@@ -15,9 +18,14 @@ public final class FragmentReassembler {
     private static final int MAX_PER_SENDER = 4;
     private final Map<Source, Partial> partials = new HashMap<>();
     private final LongSupplier clock;
+    private Consumer<TransferProgressTracker.Update> progress = update -> {};
 
     public FragmentReassembler(LongSupplier clock) {
         this.clock = clock;
+    }
+
+    public void setProgressListener(Consumer<TransferProgressTracker.Update> progress) {
+        this.progress = progress;
     }
 
     public byte[] accept(String sender, Fragment fragment) {
@@ -32,24 +40,47 @@ public final class FragmentReassembler {
         }
         if (fragment.total() != partial.parts.length || partial.parts[fragment.index()] != null) return null;
         partial.parts[fragment.index()] = fragment.payload();
-        if (++partial.received != fragment.total()) return null;
-
-        partials.remove(source);
-        try {
-            byte[] result = Base64Url.decode(String.join("", partial.parts));
-            return result.length <= ChatTransferLimits.MAX_PACKET_BYTES ? result : null;
-        } catch (IllegalArgumentException invalidBase64) {
+        if (++partial.received < fragment.total()) {
+            report(source, partial, Status.TRANSFERRING);
             return null;
         }
+
+        partials.remove(source);
+        byte[] result;
+        try {
+            result = Base64Url.decode(String.join("", partial.parts));
+        } catch (IllegalArgumentException invalidBase64) {
+            report(source, partial, Status.FAILED);
+            return null;
+        }
+        if (result.length > ChatTransferLimits.MAX_PACKET_BYTES) {
+            report(source, partial, Status.FAILED);
+            return null;
+        }
+        report(source, partial, Status.COMPLETE);
+        return result;
     }
 
     public void expire() {
         long now = clock.getAsLong();
-        partials.values().removeIf(partial -> now - partial.started >= TIMEOUT);
+        var entries = partials.entrySet().iterator();
+        while (entries.hasNext()) {
+            var entry = entries.next();
+            if (now - entry.getValue().started >= TIMEOUT) {
+                entries.remove();
+                report(entry.getKey(), entry.getValue(), Status.TIMED_OUT);
+            }
+        }
     }
 
     public void clear() {
+        partials.forEach((source, partial) -> report(source, partial, Status.CANCELLED));
         partials.clear();
+    }
+
+    private void report(Source source, Partial partial, Status status) {
+        progress.accept(new TransferProgressTracker.Update(TransferProgressTracker.Direction.RECEIVE,
+                source.sender() + ":" + source.id(), source.sender(), partial.received, partial.parts.length, status));
     }
 
     private record Source(String sender, String id) {}

@@ -90,6 +90,31 @@ class ChatTransportTest {
     }
 
     @Test
+    void reportsReceiveProgressForUniqueFragmentsAndTimeout() {
+        var clock = new AtomicLong();
+        var updates = new ArrayList<TransferProgressTracker.Update>();
+        var receiver = new ChatTransport(Object::new, line -> fail(), new byte[32],
+                (sender, packet) -> fail(), (sender, packet) -> fail(), clock::get);
+        receiver.setProgressListener(updates::add);
+        var lines = new FragmentService().fragment(new byte[250]);
+
+        receiver.receive("Alice", lines.getFirst());
+        receiver.receive("Alice", lines.getFirst());
+        receiver.receive("Bob", lines.getFirst());
+        assertEquals(2, updates.size());
+        assertEquals(TransferProgressTracker.Direction.RECEIVE, updates.getFirst().direction());
+        assertEquals(1, updates.getFirst().completed());
+        assertNotEquals(updates.get(0).id(), updates.get(1).id());
+
+        receiver.receive("Alice", lines.getLast());
+        assertEquals(TransferProgressTracker.Status.COMPLETE, updates.getLast().status());
+        clock.addAndGet(java.time.Duration.ofMinutes(2).toNanos());
+        receiver.tick();
+        assertEquals(TransferProgressTracker.Status.TIMED_OUT, updates.getLast().status());
+        assertEquals("bob", updates.getLast().peer());
+    }
+
+    @Test
     void boundsReassemblyAndKeepsSourcesSeparateWithoutEvictingProgress() {
         var parser = new FragmentService();
         var clock = new AtomicLong();
