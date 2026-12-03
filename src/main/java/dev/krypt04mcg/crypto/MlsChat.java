@@ -235,17 +235,16 @@ public final class MlsChat {
         return false;
     }
 
-    public String status() {
+    public Status status() {
         var current = requireGroup();
         StringBuilder leaves = new StringBuilder();
         for (int i = 0; i < current.getTree().getSize().leafCount(); i++) {
             if (current.getTree().getLeafNode(new LeafIndex(i)) != null) {
                 if (!leaves.isEmpty()) leaves.append(", ");
                 leaves.append(i);
-                if (i == current.getIndex().value()) leaves.append(" (you)");
             }
         }
-        return "MLS epoch " + current.getEpoch() + ", occupied leaves " + leaves;
+        return new Status(current.getEpoch(), leaves.toString(), current.getIndex().value());
     }
 
     public void clear() {
@@ -348,6 +347,7 @@ public final class MlsChat {
         return message;
     }
 
+    public record Status(long epoch, String leaves, int localLeaf) {}
     public record Change(byte[] commit, byte[] welcome, Runnable activate) {}
     private record Identity(AsymmetricCipherKeyPair encryption, byte[] signing, LeafNode leaf) {}
     private record Pending(byte[] initKey, Identity identity, KeyPackage keyPackage) {}

@@ -5,6 +5,8 @@ import dev.krypt04mcg.config.Krypt04McgConfig;
 import dev.krypt04mcg.crypto.MlsChat;
 import dev.krypt04mcg.crypto.OpenPgp;
 import dev.krypt04mcg.util.SecureFiles;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -17,6 +19,7 @@ import java.util.function.Supplier;
 
 /** Connects the existing chat UI and commands to the two built-in Providers. */
 public final class ChatSendService {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ChatSendService.class);
     private static final int OPENPGP = 1;
     private static final int MLS = 2;
     public static final String GROUP = "mls";
@@ -25,12 +28,12 @@ public final class ChatSendService {
     private final ChatTransport transport;
     private final ChatConversationStore history;
     private final Krypt04McgConfig config;
-    private final Consumer<String> notice;
+    private final Notice notice;
     private final BiConsumer<String, Path> exportNotice;
     private final Path root;
 
     public ChatSendService(Path root, String owner, Krypt04McgConfig config, Supplier<?> connection,
-                           Consumer<String> sendChat, Consumer<String> notice,
+                           Consumer<String> sendChat, Notice notice,
                            BiConsumer<String, Path> exportNotice) throws IOException {
         this.root = root;
         this.config = config;
@@ -69,18 +72,19 @@ public final class ChatSendService {
     }
 
     public boolean send(String target, String text) {
+        if (target.equals("#" + GROUP) && !transport.readyForGroupSend()) {
+            notice.show("group_wait");
+            return false;
+        }
         return run(() -> {
             if (target.equals("#" + GROUP)) {
-                if (!transport.readyForGroupSend()) {
-                    throw new IllegalStateException("Connect and wait for the chat send queue to finish");
-                }
                 transport.api().send(MLS, mls.encrypt(text));
                 history.outgoingGroup(GROUP, text);
             } else {
                 transport.api().send(OPENPGP, pgp.encrypt(target, text));
                 history.outgoing(target, text);
             }
-            notice.accept("Queued for " + target + (config.showSentPlaintext ? ": " + text : ""));
+            notice.show("queued", target, config.showSentPlaintext ? " · " + text : "");
         }) == 1;
     }
 
@@ -91,14 +95,14 @@ public final class ChatSendService {
     public int importContact(String player, String fingerprint) {
         return run(() -> {
             pgp.importContact(player, fingerprint);
-            notice.accept("Saved verified OpenPGP certificate for " + player);
+            notice.show("key_verified", player);
         });
     }
 
     public int createGroup() {
         return run(() -> {
             mls.create();
-            notice.accept(mls.status());
+            showGroupStatus();
         });
     }
 
@@ -117,7 +121,7 @@ public final class ChatSendService {
     public int joinGroup(String hash) {
         return run(() -> {
             mls.join(readMlsFile("welcome.mls"), hash);
-            notice.accept(mls.status());
+            showGroupStatus();
         });
     }
 
@@ -125,17 +129,17 @@ public final class ChatSendService {
         return run(() -> {
             transport.clear();
             mls.apply(readMlsFile("commit.mls"), hash);
-            notice.accept(mls.status());
+            showGroupStatus();
         });
     }
 
     public int showGroup() {
-        return run(() -> notice.accept(mls.status()));
+        return run(this::showGroupStatus);
     }
 
     public int leaveGroup() {
         disconnect();
-        notice.accept("Cleared local MLS state");
+        notice.show("group_left");
         return 1;
     }
 
@@ -149,14 +153,19 @@ public final class ChatSendService {
         String text = pgp.decrypt(sender, packet);
         if (text == null) return;
         history.incoming(sender, text);
-        notice.accept("OpenPGP • " + sender + ": " + text);
+        notice.show("direct_message", sender, text);
     }
 
     private void receiveMls(String sender, byte[] packet) throws Exception {
         String text = mls.decrypt(packet);
         if (text == null) return;
         history.incomingGroup(GROUP, text);
-        notice.accept("MLS group: " + text);
+        notice.show("group_message", text);
+    }
+
+    private void showGroupStatus() {
+        var status = mls.status();
+        notice.show("group_status", status.epoch(), status.leaves(), status.localLeaf());
     }
 
     private void saveChange(MlsChat.Change change) throws Exception {
@@ -164,7 +173,7 @@ public final class ChatSendService {
         if (change.welcome() != null) writeMlsFile("welcome.mls", change.welcome());
         transport.clear();
         change.activate().run();
-        notice.accept(mls.status());
+        showGroupStatus();
     }
 
     private void writeMlsFile(String name, byte[] bytes) throws Exception {
@@ -186,9 +195,15 @@ public final class ChatSendService {
             action.run();
             return 1;
         } catch (Exception error) {
-            notice.accept("Krypt04Mcg: " + error.getMessage());
+            LOGGER.warn("Encrypted chat operation failed", error);
+            notice.show("failed");
             return 0;
         }
+    }
+
+    @FunctionalInterface
+    public interface Notice {
+        void show(String key, Object... arguments);
     }
 
     @FunctionalInterface

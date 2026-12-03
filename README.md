@@ -3,7 +3,7 @@
 > [!WARNING]
 > Krypt04Mcg v2(v1.0.0) is **NOT** completed.
 
-Krypt04Mcg is an experimental Fabric and NeoForge client mod for Minecraft 26.3 and Java 25. It carries signed OpenPGP messages and MLS group messages in Minecraft player chat. Players need the v2 mod and a server that delivers ordinary player chat without rewriting or dropping the message body. The mod uses vanilla chat and hides recognized transport fragments from the local chat HUD, including echoes of your own fragments. Ordinary chat remains visible. The server still receives the fragment lines.
+Krypt04Mcg is an experimental Fabric and NeoForge client mod for Minecraft 26.3 and Java 25. It carries signed OpenPGP messages and MLS group messages in Minecraft player chat. Players need the v2 mod and a server that delivers ordinary player chat without rewriting or dropping the message body. The mod uses vanilla chat and hides echoes of fragments it recently sent. For incoming messages, the fragment that completes a valid transport envelope is hidden. Earlier fragments remain visible because the envelope cannot be checked until it is complete. Ordinary chat remains visible. The server still receives the fragment lines.
 
 This release has not been independently audited. The server and players can observe ciphertext fragments, the in-game sender, their size, and their timing. The default obfuscation key is public. It hides protocol headers from casual inspection and supplies no evidence of who sent a message.
 

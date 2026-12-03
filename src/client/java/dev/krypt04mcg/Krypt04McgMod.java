@@ -74,7 +74,7 @@ public final class Krypt04McgMod implements ClientModInitializer {
                 var connection = client.getConnection();
                 if (connection == null) throw new IllegalStateException("Not connected");
                 connection.sendChat(line);
-            }, this::system, this::showCopyableExport);
+            }, this::showChatNotice, this::showCopyableExport);
             chat.transport().setProgressListener(progress);
             hud = new TransferProgressHud(progress, config);
             OptionalClothConfig.registerSaveListener(updated -> {
@@ -120,6 +120,10 @@ public final class Krypt04McgMod implements ClientModInitializer {
                     Component.translatable("text.krypt04mcg.warning.disclaimer").withStyle(ChatFormatting.GOLD));
         }
         runUpdateCheck(client);
+    }
+
+    private void showChatNotice(String key, Object... arguments) {
+        system(Component.translatable("text.krypt04mcg.chat." + key, arguments));
     }
 
     private void showCopyableExport(String hash, Path path) {

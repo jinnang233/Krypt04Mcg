@@ -22,7 +22,9 @@ Fabric embeds the four BC artifacts byte-for-byte as resources and adds the extr
 
 The first repair batch restores receive HUD progress using the existing reassembler and tracker, adds a separate receive toggle, and reuses the MLS export callback for copyable OpenPGP fingerprints. “Reassembled” describes transport completion before provider authentication. Shared Java tests pass (44), including duplicate fragments, sender isolation and receive expiry. Fabric still stops at Loom 1.19.2 resolution and NeoForge receives HTTP 403 for NeoForm Runtime 2.0.31. Verify both HUDs and clipboard behavior in real clients before marking the batch accepted.
 
-Next, finish echo handling and localization for active commands. Restore the existing chat-fragment Custom Payload relay in a separate batch, starting with direct chat and checking vanilla fallback. Then test in-game MLS enrollment, preserving approval and existing protocol bytes. Any work in Krypt04Mcg-plugin belongs on its own `v2` branch. Provider review and relocations into `common` follow the functional work.
+The second chat batch records the last 160 submitted chat fragments per connection for two minutes. Local echoes must match a submitted fragment. Incoming candidates remain visible until a fragment completes a valid envelope. This keeps ordinary shape-matching chat visible without buffering HUD lines. ChatSendService now emits translated queued, import, MLS status and failure notices. The language CI script and argument checks pass for all 24 locales. Loader builds hit the same dependency blockers. In-game chat display remains unverified.
+
+After the first-stage real-client acceptance, restore the existing chat-fragment Custom Payload relay in a separate batch, starting with direct chat and checking vanilla fallback. Then test in-game MLS enrollment, preserving approval and existing protocol bytes. Any work in Krypt04Mcg-plugin belongs on its own `v2` branch. Provider review and relocations into `common` follow the functional work.
 
 ## Pending
 

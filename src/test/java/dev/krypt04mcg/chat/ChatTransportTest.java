@@ -72,21 +72,28 @@ class ChatTransportTest {
         sender.api().send(1, new byte[500]);
         drain(sender, clock);
         wire.forEach(line -> assertFalse(receiver.receivePlayerChat("Bob", null, "<Alice> " + line, "Carol")));
-        wire.forEach(line -> assertTrue(receiver.receiveDisplayedChat("<Alice> " + line, "Alice")));
-        wire.forEach(line -> assertTrue(receiver.receivePlayerChat("Alice", line, "<Alice> " + line, "Alice")));
+        wire.forEach(line -> assertFalse(receiver.receiveDisplayedChat("<Alice> " + line, "Alice")));
+        wire.forEach(line -> assertTrue(sender.receiveDisplayedChat("<Alice> " + line, "Alice")));
+        assertFalse(sender.receivePlayerChat("Alice", alter(wire.getFirst()), null, "Alice"));
+        wire.forEach(line -> assertTrue(sender.receivePlayerChat("Alice", line, "<Alice> " + line, "Alice")));
         assertFalse(receiver.receiveDisplayedChat("<Alice> hello", "Bob"));
         wire.forEach(line -> receiver.receiveDisplayedChat("<Alice> " + line + " extra text", "Bob"));
         assertTrue(delivered.isEmpty());
 
         for (int i = 0; i < wire.size(); i++) {
             String line = wire.get(i);
+            boolean hidden;
             if (i % 2 == 0) {
-                assertTrue(receiver.receivePlayerChat("Alice", null, "<Alice> " + line, "Bob"));
+                hidden = receiver.receivePlayerChat("Alice", null, "<Alice> " + line, "Bob");
             } else {
-                assertTrue(receiver.receiveDisplayedChat("Alice: " + line, "Bob"));
+                hidden = receiver.receiveDisplayedChat("Alice: " + line, "Bob");
             }
+            assertEquals(i == wire.size() - 1, hidden);
         }
+        assertFalse(receiver.receiveDisplayedChat("<Alice> " + "0".repeat(32) + " 00 01 " + "A".repeat(48), "Bob"));
         assertEquals(java.util.List.of("Alice"), delivered);
+        clock.addAndGet(java.time.Duration.ofMinutes(2).toNanos());
+        assertFalse(sender.receiveDisplayedChat("<Alice> " + wire.getFirst(), "Alice"));
     }
 
     @Test
