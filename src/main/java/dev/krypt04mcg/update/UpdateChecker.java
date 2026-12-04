@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
  * verified with the public key bundled in this mod before any field is used. The downloaded key
  * shown on the release page is intentionally not trusted for verification. The check never
  * downloads or executes a release artifact; it only reports the release page to the player.
- * Releases typed {@code joke}, {@code snapshot}, {@code alpha} or {@code beta} are not announced.</p>
+ * The {@linkplain #SUPPRESSED_RELEASE_TYPES suppressed release types} are skipped.</p>
  */
 public final class UpdateChecker {
     public static final String LATEST_METADATA_URL =
@@ -53,7 +53,8 @@ public final class UpdateChecker {
     /**
      * Release types that are not announced by the in-game update check.
      */
-    private static final Set<String> SUPPRESSED_RELEASE_TYPES = Set.of("joke", "snapshot", "alpha", "beta");
+    private static final Set<String> SUPPRESSED_RELEASE_TYPES = Set.of(
+            "joke", "snapshot", "alpha", "beta", "gamma", "rc", "candidate", "nightly", "canary", "testing");
 
     private static final int MAX_METADATA_BYTES = 16 * 1024;
     private static final int MAX_SIGNATURE_BYTES = 64 * 1024;
@@ -272,8 +273,7 @@ public final class UpdateChecker {
     }
 
     /**
-     * Reports whether an update prompt should be suppressed for the given release type. Joke,
-     * snapshot, alpha and beta releases are never announced as available updates.
+     * Matches the verified release type against the suppression list, ignoring case and surrounding spaces.
      *
      * @param releaseType the verified release type
      * @return whether the release should not be announced
