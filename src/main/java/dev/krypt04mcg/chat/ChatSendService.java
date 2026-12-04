@@ -14,6 +14,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -25,6 +26,7 @@ public final class ChatSendService {
     private final OpenPgp pgp;
     private final MlsChat mls;
     private final MlsInvites invites;
+    private final KeyShares keyShares;
     private final ChatTransport transport;
     private final ChatConversationStore history;
     private final Krypt04McgConfig config;
@@ -42,6 +44,7 @@ public final class ChatSendService {
         this.notice = notice;
         this.exportNotice = exportNotice;
         pgp = new OpenPgp(root, owner, config);
+        keyShares = new KeyShares(owner, pgp, connection, notice, System::nanoTime);
         mls = new MlsChat(config);
         history = new ChatConversationStore(root, () -> config.enableConversationHistory);
         transport = new ChatTransport(connection, sendChat, config.transportKey(), this::receivePgp, this::receiveMls);
@@ -53,6 +56,7 @@ public final class ChatSendService {
     /** Refreshes the transport and MLS state after the live settings are updated. */
     public void applyConfig(byte[] transportKey) {
         transport.setKey(transportKey);
+        keyShares.clear();
         if (mls.syncConfig()) {
             invites.clear();
             history.clearGroup();
@@ -108,6 +112,27 @@ public final class ChatSendService {
             pgp.importContact(player, fingerprint);
             notice.show("key_verified", player);
         });
+    }
+
+    public int shareKey(String player) {
+        return run(() -> keyShares.share(player));
+    }
+
+    public int acceptSharedKey(String player, String fingerprint, boolean replace) {
+        return run(() -> keyShares.accept(player, fingerprint, replace));
+    }
+
+    public void setPublicKeyRelay(BooleanSupplier available, BiConsumer<String, String> sendFragment) {
+        keyShares.setRelay(available, sendFragment);
+    }
+
+    public void receivePublicKeyFragment(String sender, String line) {
+        keyShares.receive(sender, line);
+    }
+
+    public void tick() {
+        keyShares.expire();
+        transport.tick();
     }
 
     public int createGroup() {
@@ -179,12 +204,17 @@ public final class ChatSendService {
     }
 
     public int leaveGroup() {
-        disconnect();
+        clearChatState();
         notice.show("group_left");
         return 1;
     }
 
     public void disconnect() {
+        keyShares.clear();
+        clearChatState();
+    }
+
+    private void clearChatState() {
         transport.clear();
         mls.clear();
         invites.clear();
@@ -238,13 +268,24 @@ public final class ChatSendService {
         try {
             action.run();
             return 1;
-        } catch (MlsInvites.Refused refused) {
+        } catch (Refused refused) {
             notice.show(refused.key, refused.arguments);
             return 0;
         } catch (Exception error) {
             LOGGER.warn("Encrypted chat operation failed", error);
             notice.show("failed");
             return 0;
+        }
+    }
+
+    static final class Refused extends Exception {
+        private final String key;
+        private final Object[] arguments;
+
+        Refused(String key, Object... arguments) {
+            super(key);
+            this.key = key;
+            this.arguments = arguments;
         }
     }
 

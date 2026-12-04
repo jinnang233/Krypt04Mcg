@@ -2,6 +2,8 @@
 
 ## 1.0.0-alpha
 
+- Share OpenPGP public certificates with a player over the existing relay channel. Verify the full fingerprint before accepting a certificate and explicitly confirm replacements.
+
 - Add in-game MLS invitations and automatic membership updates over the optional chat relay, authenticated through mutually pinned OpenPGP contacts.
 
 - Allow selecting OpenPGP and MLS algorithms via configuration while restricting every choice to post-quantum or post-quantum hybrid KEM and signature algorithms, and attach NeoForge modding dependencies to the test source set.

@@ -1,5 +1,6 @@
 package dev.krypt04mcg.chat;
 
+import dev.krypt04mcg.chat.ChatSendService.Refused;
 import dev.krypt04mcg.crypto.MlsChat;
 import dev.krypt04mcg.crypto.OpenPgp;
 
@@ -177,17 +178,6 @@ final class MlsInvites {
 
     private static boolean matches(Invitation invitation, String peer, UUID id) {
         return live(invitation) && invitation.peer().equalsIgnoreCase(peer) && invitation.id().equals(id);
-    }
-
-    static final class Refused extends Exception {
-        final String key;
-        final Object[] arguments;
-
-        Refused(String key, Object... arguments) {
-            super(key);
-            this.key = key;
-            this.arguments = arguments;
-        }
     }
 
     private record Invitation(String peer, UUID id, long started) {}

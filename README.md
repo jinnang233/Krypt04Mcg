@@ -11,6 +11,17 @@ This release has not been independently audited. The server and players can obse
 
 OpenPGP uses RFC 9980 with v6 keys. Selectable profiles pair a post-quantum or post-quantum hybrid signature (`ML-DSA-65 + Ed25519`, `ML-DSA-87 + Ed448`, or `SLH-DSA-SHAKE-128s`) with a post-quantum hybrid KEM (`ML-KEM-768 + X25519` or `ML-KEM-1024 + X448`), defaulting to `ML-DSA-65 + Ed25519` and `ML-KEM-768 + X25519`. Direct chat requires AES-256-OCB in SEIPDv2, the configured hybrid KEM for every recipient in the envelope, and a valid matching signature. Upgrading from the earlier v2 build or switching algorithms requires exporting a matching certificate and exchanging verified fingerprints again. The previous `secret.asc` and per-profile `secret-pq*.asc` files stay in place.
 
+### Share certificates in-game
+
+Both players need a v2 client with certificate sharing, the same OpenPGP profile, and a server relaying `krypt04mcg:public_key` such as Krypt04Mcg-plugin 1.9.0.
+
+1. Run `/k04m key share <MinecraftName>` to send your public certificate to an online player. Each player shares their own certificate.
+2. The recipient sees the sender and a clickable fingerprint. Compare the full fingerprint through an independently trusted channel. The offer expires after two minutes.
+3. Run `/k04m key accept <MinecraftName> <fingerprint>` with the verified fingerprint. To replace an existing pin, append `replace` after the fingerprint.
+4. Once both certificates are pinned, use `/k04m msg <MinecraftName> <message>` or the chat panel.
+
+### Exchange certificate files
+
 1. Run `/k04m key export`. The mod creates or reads your OpenPGP key and prints the fingerprint and path to `public.asc`. The separate `secret-pq.asc` file is managed by the mod's protected local storage.
 2. Exchange `public.asc` files with your contact. Verify the full OpenPGP fingerprint through a trusted channel. Place the contact's public certificate in your account directory as `contact.asc`.
 3. Run `/k04m key import <MinecraftName> <fingerprint>` for that contact. Both players need to pin the other's certificate. Importing again with a verified fingerprint replaces that player's pin.

@@ -28,6 +28,16 @@ public final class ClientMessages {
     }
 
     public static void showChatNotice(String key, Object... arguments) {
+        if ("key_share_offer".equals(key)) {
+            String sender = (String) arguments[0];
+            String command = "/k04m key accept " + sender;
+            Component suggestion = Component.literal(command + " <fingerprint>").withStyle(style -> style
+                    .withColor(ChatFormatting.AQUA)
+                    .withClickEvent(new ClickEvent.SuggestCommand(command + " ")));
+            system(Component.translatable("text.krypt04mcg.chat.key_share_offer",
+                    sender, copyable((String) arguments[1])).append(" ").append(suggestion));
+            return;
+        }
         var message = Component.translatable("text.krypt04mcg.chat." + key, arguments);
         if ("invite_received".equals(key)) {
             String command = "/k04m mls accept " + arguments[0];
@@ -40,11 +50,14 @@ public final class ClientMessages {
     }
 
     public static void showCopyableExport(String hash, Path path) {
-        var copyableHash = Component.literal(hash).withStyle(style -> style
+        system(Component.empty().append(copyable(hash)).append("  " + path));
+    }
+
+    private static Component copyable(String value) {
+        return Component.literal(value).withStyle(style -> style
                 .withColor(ChatFormatting.AQUA)
                 .withUnderlined(true)
-                .withClickEvent(new ClickEvent.CopyToClipboard(hash)));
-        system(Component.empty().append(copyableHash).append("  " + path));
+                .withClickEvent(new ClickEvent.CopyToClipboard(value)));
     }
 
     public static void system(String text) {

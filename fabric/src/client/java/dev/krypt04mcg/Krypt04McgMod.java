@@ -3,6 +3,7 @@ package dev.krypt04mcg;
 import dev.krypt04mcg.command.CommandRegistrar;
 import dev.krypt04mcg.input.Krypt04McgKeyBindings;
 import dev.krypt04mcg.protocol.ChatFragmentPayload;
+import dev.krypt04mcg.protocol.PublicKeyPayload;
 import dev.krypt04mcg.update.UpdateChecker;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -26,11 +27,15 @@ public final class Krypt04McgMod implements ClientModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(ChatFragmentPayload.TYPE, ChatFragmentPayload.CODEC);
         ClientPlayNetworking.registerGlobalReceiver(ChatFragmentPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> chatClient.receivePayload(payload)));
+        PayloadTypeRegistry.serverboundPlay().register(PublicKeyPayload.TYPE, PublicKeyPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(PublicKeyPayload.TYPE, PublicKeyPayload.CODEC);
+        ClientPlayNetworking.registerGlobalReceiver(PublicKeyPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> chatClient.receivePayload(payload)));
 
         var client = Minecraft.getInstance();
         chatClient.initialize(client, FabricLoader.getInstance().getConfigDir().resolve("krypt04mcg-v2"),
                 hasClothConfig(),
-                () -> client.getConnection() != null && ClientPlayNetworking.canSend(ChatFragmentPayload.TYPE),
+                type -> client.getConnection() != null && ClientPlayNetworking.canSend(type),
                 ClientPlayNetworking::send);
         CommandRegistrar.register(chatClient::chat, chatClient::openChatScreen);
         Krypt04McgKeyBindings.register(chatClient::openChatScreen);

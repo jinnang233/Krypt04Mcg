@@ -3,15 +3,20 @@ package dev.krypt04mcg.crypto;
 import dev.krypt04mcg.crypto.OpenPgp.Algorithm;
 import dev.krypt04mcg.util.SecureFiles;
 import dev.krypt04mcg.util.SensitiveFileStore;
+import org.bouncycastle.bcpg.BCPGInputStream;
+import org.bouncycastle.bcpg.PacketTags;
 import org.bouncycastle.openpgp.api.OpenPGPCertificate;
 import org.bouncycastle.openpgp.api.OpenPGPKey;
 import org.bouncycastle.openpgp.api.bc.BcOpenPGPApi;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.util.Date;
 import java.util.HexFormat;
@@ -20,8 +25,6 @@ import java.util.Locale;
 
 /** Owns local OpenPGP keys and the certificates pinned to Minecraft contacts. */
 final class OpenPgpKeys {
-    private static final int MAX_CERTIFICATE_BYTES = 128 * 1024;
-
     private final Path root;
     private final Path contacts;
     private final SensitiveFileStore sensitive;
@@ -49,13 +52,44 @@ final class OpenPgpKeys {
         return fingerprint(certificate);
     }
 
+    byte[] publicCertificate(Algorithm current) throws Exception {
+        return localKey(true, current).toCertificate().getEncoded();
+    }
+
+    String sharedFingerprint(byte[] bytes, Algorithm current) throws Exception {
+        return fingerprint(readSharedCertificate(bytes, current));
+    }
+
+    boolean importSharedContact(String player, String expectedFingerprint, byte[] bytes,
+                                Algorithm current, boolean replace) throws Exception {
+        return pinContact(player, expectedFingerprint, readSharedCertificate(bytes, current), current, replace);
+    }
+
     void importContact(String player, String expectedFingerprint, Algorithm current) throws Exception {
         var certificate = readCertificate(root.resolve("contact.asc"), current);
+        pinContact(player, expectedFingerprint, certificate, current, true);
+    }
+
+    private boolean pinContact(String player, String expectedFingerprint, OpenPGPCertificate certificate,
+                               Algorithm current, boolean replace) throws Exception {
         if (!fingerprint(certificate).equalsIgnoreCase(expectedFingerprint)) {
             throw new IOException("OpenPGP certificate fingerprint does not match");
         }
         Path target = contactPath(player, current);
-        SecureFiles.atomicWrite(target, certificate.toAsciiArmoredString().getBytes(StandardCharsets.US_ASCII));
+        byte[] armored = certificate.toAsciiArmoredString().getBytes(StandardCharsets.US_ASCII);
+        if (armored.length > OpenPgp.MAX_CERTIFICATE_BYTES) throw new IOException("OpenPGP certificate is too large");
+        Path lockFile = contacts.resolve(".import.lock");
+        // Keep the existence check and write together across clients sharing the account directory.
+        synchronized (OpenPgpKeys.class) {
+            SecureFiles.rejectLinks(lockFile);
+            try (var channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                    LinkOption.NOFOLLOW_LINKS);
+                 var lock = channel.lock()) {
+                if (!replace && !Files.notExists(target, LinkOption.NOFOLLOW_LINKS)) return false;
+                SecureFiles.atomicWrite(target, armored);
+                return true;
+            }
+        }
     }
 
     boolean hasContact(String player, Algorithm current) {
@@ -98,12 +132,23 @@ final class OpenPgpKeys {
     private OpenPGPCertificate readCertificate(Path path, Algorithm current) throws Exception {
         SecureFiles.rejectLinks(path);
         try (var input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
-            byte[] bytes = input.readNBytes(MAX_CERTIFICATE_BYTES + 1);
-            if (bytes.length > MAX_CERTIFICATE_BYTES) throw new IOException("OpenPGP certificate is too large");
-            var certificate = pgp.readKeyOrCertificate().parseCertificate(bytes);
-            requireHybrid(certificate, current, keyValidityTime());
-            return certificate;
+            return parseCertificate(input.readNBytes(OpenPgp.MAX_CERTIFICATE_BYTES + 1), current);
         }
+    }
+
+    private OpenPGPCertificate readSharedCertificate(byte[] bytes, Algorithm current) throws Exception {
+        var packets = BCPGInputStream.wrap(new ByteArrayInputStream(bytes));
+        if (packets.nextPacketTag() != PacketTags.PUBLIC_KEY) {
+            throw new IOException("Expected a binary OpenPGP public certificate");
+        }
+        return parseCertificate(bytes, current);
+    }
+
+    private OpenPGPCertificate parseCertificate(byte[] bytes, Algorithm current) throws Exception {
+        if (bytes.length > OpenPgp.MAX_CERTIFICATE_BYTES) throw new IOException("OpenPGP certificate is too large");
+        var certificate = pgp.readKeyOrCertificate().parseCertificate(bytes);
+        requireHybrid(certificate, current, keyValidityTime());
+        return certificate;
     }
 
     Date keyValidityTime() {

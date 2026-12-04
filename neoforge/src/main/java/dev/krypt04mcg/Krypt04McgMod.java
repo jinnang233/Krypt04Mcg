@@ -4,6 +4,7 @@ import dev.krypt04mcg.command.CommandRegistrar;
 import dev.krypt04mcg.config.OptionalClothConfig;
 import dev.krypt04mcg.input.Krypt04McgKeyBindings;
 import dev.krypt04mcg.protocol.ChatFragmentPayload;
+import dev.krypt04mcg.protocol.PublicKeyPayload;
 import dev.krypt04mcg.update.UpdateChecker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -32,11 +33,17 @@ public final class Krypt04McgMod {
     private final Krypt04McgClient chatClient = new Krypt04McgClient();
 
     public Krypt04McgMod(IEventBus modBus, ModContainer container) {
-        modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("1").optional()
-                .playBidirectional(ChatFragmentPayload.TYPE, ChatFragmentPayload.CODEC, (payload, context) -> {}));
-        modBus.addListener((RegisterClientPayloadHandlersEvent event) ->
-                event.register(ChatFragmentPayload.TYPE, (payload, context) ->
-                        context.enqueueWork(() -> chatClient.receivePayload(payload))));
+        modBus.addListener((RegisterPayloadHandlersEvent event) -> {
+            var registrar = event.registrar("1").optional();
+            registrar.playBidirectional(ChatFragmentPayload.TYPE, ChatFragmentPayload.CODEC, (payload, context) -> {});
+            registrar.playBidirectional(PublicKeyPayload.TYPE, PublicKeyPayload.CODEC, (payload, context) -> {});
+        });
+        modBus.addListener((RegisterClientPayloadHandlersEvent event) -> {
+            event.register(ChatFragmentPayload.TYPE, (payload, context) ->
+                    context.enqueueWork(() -> chatClient.receivePayload(payload)));
+            event.register(PublicKeyPayload.TYPE, (payload, context) ->
+                    context.enqueueWork(() -> chatClient.receivePayload(payload)));
+        });
         modBus.addListener((RegisterGuiLayersEvent event) -> event.registerAboveAll(
                 Identifier.fromNamespaceAndPath(MOD_ID, "transfer_progress"),
                 (graphics, delta) -> chatClient.renderProgress(graphics)));
@@ -59,9 +66,9 @@ public final class Krypt04McgMod {
         if (!chatClient.hasLoadedConfig()) {
             var client = Minecraft.getInstance();
             chatClient.initialize(client, client.gameDirectory.toPath().resolve("config").resolve("krypt04mcg-v2"),
-                    hasClothConfig(), () -> {
+                    hasClothConfig(), type -> {
                         var connection = client.getConnection();
-                        return connection != null && NetworkRegistry.hasChannel(connection, ChatFragmentPayload.TYPE.id());
+                        return connection != null && NetworkRegistry.hasChannel(connection, type.id());
                     }, ClientPacketDistributor::sendToServer);
         }
         chatClient.tick();

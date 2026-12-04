@@ -6,6 +6,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.krypt04mcg.chat.ChatSendService;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.arguments.selector.EntitySelector;
@@ -46,7 +47,17 @@ final class ChatCommandTree<S> {
                 .then(literal("export").executes(ctx -> chat.get().exportKey()))
                 .then(literal("import").then(player.get()
                         .then(argument("fingerprint", StringArgumentType.word())
-                                .executes(ctx -> chat.get().importContact(PlayerArgument.name(ctx), text(ctx, "fingerprint"))))));
+                                .executes(ctx -> chat.get().importContact(PlayerArgument.name(ctx), text(ctx, "fingerprint"))))))
+                .then(literal("share").then(player.get()
+                        .executes(ctx -> chat.get().shareKey(PlayerArgument.name(ctx)))))
+                .then(literal("accept").then(player.get()
+                        .then(argument("fingerprint", StringArgumentType.word())
+                                .executes(ctx -> acceptSharedKey(ctx, false))
+                                .then(literal("replace").executes(ctx -> acceptSharedKey(ctx, true))))));
+    }
+
+    private int acceptSharedKey(CommandContext<S> context, boolean replace) throws CommandSyntaxException {
+        return chat.get().acceptSharedKey(PlayerArgument.name(context), text(context, "fingerprint"), replace);
     }
 
     private LiteralArgumentBuilder<S> mls() {

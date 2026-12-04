@@ -22,6 +22,12 @@ The shared chat screen reuses the input and history layout coordinates. Wrapped 
 
 Cloth Config validates the two protocol selections and decodes the transport key before copying settings into the live config. The save callback passes the decoded key to the chat service. The core suite now passes 54 tests, including a reload check that keeps the group and its history on a transport-key change and clears them when the MLS suite changes. Check the branch's Tests workflow for the combined changes. Verify wrapping and saving settings in a live client.
 
+## Relay certificate sharing
+
+Fabric and NeoForge register `PublicKeyPayload` on `krypt04mcg:public_key` using the relay's existing version-1 outer codec. `KeyShares` reuses v2 fragment framing with a separate certificate reassembler. The explicit share command sends the public certificate to one player. The accept command requires the full fingerprint and an explicit `replace` suffix for an existing pin. Offers expire after two minutes and are cleared on disconnect or config save. Certificate policy still requires matching OpenPGP profiles. The server plugin source is unchanged.
+
+The core suite passes 56 tests, including an in-memory relay flow with real OpenPGP certificates, wrong fingerprint rejection, explicit replacement, expiry and clearing pending offers. Use the Tests workflow for loader builds. On a live relay server, test between Fabric and NeoForge clients in both directions and confirm that copying the fingerprint and suggesting the accept command work in chat.
+
 ## Hybrid algorithms
 
 Both builds use Bouncy Castle 1.87. OpenPGP uses RFC 9980 v6 composite certificates, ML-KEM-768 + X25519, ML-DSA-65 + Ed25519, and AES-256-OCB for outgoing data. The previous alpha's classical local secret is left at its original path. Re-export the new certificate and repin contacts.

@@ -154,6 +154,7 @@ public final class OpenPgp {
     private static final MessageEncryptionMechanism DATA_ENCRYPTION =
             MessageEncryptionMechanism.aead(SymmetricKeyAlgorithmTags.AES_256, AEADAlgorithmTags.OCB);
     public static final int MAX_TEXT_BYTES = ChatText.MAX_TEXT_BYTES;
+    public static final int MAX_CERTIFICATE_BYTES = 128 * 1024;
     private static final int REPLAY_ENTRIES = 512;
     private static final Duration SIGNATURE_AGE = Duration.ofMinutes(5);
     static final Duration CLOCK_SKEW = Duration.ofSeconds(60);
@@ -195,6 +196,19 @@ public final class OpenPgp {
 
     public String exportKey() throws Exception {
         return keys.exportKey(currentAlgorithm());
+    }
+
+    public byte[] publicCertificate() throws Exception {
+        return keys.publicCertificate(currentAlgorithm());
+    }
+
+    public String sharedFingerprint(byte[] certificate) throws Exception {
+        return keys.sharedFingerprint(certificate, currentAlgorithm());
+    }
+
+    public boolean importSharedContact(String player, String expectedFingerprint, byte[] certificate,
+                                       boolean replace) throws Exception {
+        return keys.importSharedContact(player, expectedFingerprint, certificate, currentAlgorithm(), replace);
     }
 
     public void importContact(String player, String expectedFingerprint) throws Exception {
