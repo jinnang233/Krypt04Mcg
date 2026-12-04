@@ -32,10 +32,10 @@ final class ChatCommandTree<S> {
                     Minecraft.getInstance().schedule(openChatScreen);
                     return 1;
                 }))
-                .then(literal("tell").then(player.get()
+                .then(literal("msg").then(player.get()
                         .then(argument("message", StringArgumentType.greedyString())
                                 .executes(ctx -> chat.get().send(PlayerArgument.name(ctx), text(ctx, "message")) ? 1 : 0))))
-                .then(literal("gtell").then(argument("message", StringArgumentType.greedyString())
+                .then(literal("groupmsg").then(argument("message", StringArgumentType.greedyString())
                         .executes(ctx -> chat.get().send("#" + ChatSendService.GROUP, text(ctx, "message")) ? 1 : 0)))
                 .then(keys())
                 .then(mls());
