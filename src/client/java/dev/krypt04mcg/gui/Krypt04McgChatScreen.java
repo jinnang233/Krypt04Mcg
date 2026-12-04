@@ -212,6 +212,7 @@ public final class Krypt04McgChatScreen extends Screen {
                 : conversationStore.messagesFor(target.name());
         for (ChatConversationStore.Entry entry : entries) {
             String prefix = entry.outgoing() ? "> " : "< ";
+            if (entry.author() != null) prefix += entry.author() + ": ";
             for (String wrapped : wrap(prefix + entry.message(), width)) {
                 lines.add(wrapped);
             }

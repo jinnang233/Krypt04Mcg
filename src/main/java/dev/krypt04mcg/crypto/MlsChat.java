@@ -2,6 +2,7 @@ package dev.krypt04mcg.crypto;
 
 import dev.krypt04mcg.config.Krypt04McgConfig;
 import org.bouncycastle.crypto.AsymmetricCipherKeyPair;
+import org.bouncycastle.mls.KeyScheduleEpoch;
 import org.bouncycastle.mls.TreeKEM.LeafIndex;
 import org.bouncycastle.mls.TreeKEM.LeafNode;
 import org.bouncycastle.mls.TreeKEM.LifeTime;
@@ -13,6 +14,7 @@ import org.bouncycastle.mls.codec.KeyPackage;
 import org.bouncycastle.mls.codec.MLSInputStream;
 import org.bouncycastle.mls.codec.MLSMessage;
 import org.bouncycastle.mls.codec.MLSOutputStream;
+import org.bouncycastle.mls.codec.PrivateMessage;
 import org.bouncycastle.mls.codec.Proposal;
 import org.bouncycastle.mls.codec.ProtocolVersion;
 import org.bouncycastle.mls.codec.WireFormat;
@@ -253,11 +255,52 @@ public final class MlsChat {
     }
 
     public String decrypt(byte[] ciphertext) throws Exception {
-        if (group == null || group.getSuite().getSuiteID() != currentSuite().getSuiteID()) return null;
+        var received = decryptMessage(ciphertext);
+        return received == null ? null : received.text();
+    }
+
+    public ReceivedMessage decryptMessage(byte[] ciphertext) throws Exception {
+        Group current = group;
+        if (current == null || current.getSuite().getSuiteID() != currentSuite().getSuiteID()) return null;
         var message = decode(ciphertext, WireFormat.mls_private_message);
         if (message.getContentType() != ContentType.APPLICATION
-                || message.getEpoch() != group.getEpoch()) return null;
-        return OpenPgp.decodeText(group.unprotect(message)[1]);
+                || message.getEpoch() != current.getEpoch()) return null;
+
+        String text = OpenPgp.decodeText(current.unprotect(message)[1]);
+        var sender = readVerifiedSender(current, message.privateMessage);
+        var leaf = current.getTree().getLeafNode(sender);
+        if (leaf == null) throw new IOException("Missing verified MLS member");
+        return new ReceivedMessage(sender.value(), playerName(leaf), text);
+    }
+
+    // Group.unprotect validates the sender signature but does not return its leaf.
+    // RFC 9420 SenderData gives that same leaf without opening the body or advancing the ratchet again.
+    private static LeafIndex readVerifiedSender(Group group, PrivateMessage message) throws Exception {
+        var packet = new MLSInputStream(MLSOutputStream.encode(message));
+        var aad = new MLSOutputStream();
+        aad.writeOpaque(packet.readOpaque()); // group_id
+        aad.write((long) packet.read(long.class)); // epoch
+        aad.write((byte) packet.read(byte.class)); // content_type
+        packet.readOpaque(); // authenticated_data is not SenderDataAAD
+        byte[] encryptedSender = packet.readOpaque();
+        byte[] ciphertext = packet.readOpaque();
+
+        var suite = group.getSuite();
+        // The bcmls derivation consumes its input secret.
+        byte[] secret = group.getKeySchedule().senderDataSecret.value().clone();
+        try {
+            var keys = KeyScheduleEpoch.senderDataKeys(suite, secret, ciphertext);
+            try {
+                byte[] data = suite.getAEAD().open(keys.key, keys.nonce, aad.toByteArray(), encryptedSender);
+                if (data.length != 3 * Integer.BYTES) throw new IOException("Invalid MLS SenderData length");
+                return (LeafIndex) MLSInputStream.decode(data, LeafIndex.class);
+            } finally {
+                Arrays.fill(keys.key, (byte) 0);
+                Arrays.fill(keys.nonce, (byte) 0);
+            }
+        } finally {
+            Arrays.fill(secret, (byte) 0);
+        }
     }
 
     public boolean active() {
@@ -424,6 +467,8 @@ public final class MlsChat {
         }
         return message;
     }
+
+    public record ReceivedMessage(int senderLeaf, String credentialName, String text) {}
 
     public record Status(long epoch, String leaves, int localLeaf) {}
     public record Change(byte[] commit, byte[] welcome, int addedLeaf, Runnable activate) {}

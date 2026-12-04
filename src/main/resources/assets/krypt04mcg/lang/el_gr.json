@@ -20,7 +20,7 @@
   "text.krypt04mcg.chat.group_status": "Εποχή MLS: %s, μέλη: %s, ο δείκτης σας: %s",
   "text.krypt04mcg.chat.failed": "Η λειτουργία κρυπτογραφημένης συνομιλίας απέτυχε. Ελέγξτε το αρχείο καταγραφής του πελάτη.",
   "text.krypt04mcg.chat.direct_message": "OpenPGP • %s: %s",
-  "text.krypt04mcg.chat.group_message": "MLS • %s",
+  "text.krypt04mcg.chat.group_message": "MLS • %s: %s",
   "text.krypt04mcg.chat.invite_relay": "Ο διακομιστής δεν ανακοίνωσε κανάλι αναμετάδοσης Krypt04Mcg.",
   "text.krypt04mcg.chat.invite_target": "Επιλέξτε άλλον παίκτη εκτός ομάδας.",
   "text.krypt04mcg.chat.invite_operator": "Μόνο ο δημιουργός της ομάδας προσκλήσεων μπορεί να προσκαλεί.",

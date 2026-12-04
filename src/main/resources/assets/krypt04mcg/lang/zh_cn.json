@@ -20,7 +20,7 @@
   "text.krypt04mcg.chat.group_status": "MLS 轮次 %s · 成员编号：%s · 你的编号：%s",
   "text.krypt04mcg.chat.failed": "加密聊天操作失败，请查看客户端日志。",
   "text.krypt04mcg.chat.direct_message": "OpenPGP • %s: %s",
-  "text.krypt04mcg.chat.group_message": "MLS • %s",
+  "text.krypt04mcg.chat.group_message": "MLS • %s: %s",
   "text.krypt04mcg.chat.invite_relay": "服务器未向客户端公布 Krypt04Mcg 中继通道。",
   "text.krypt04mcg.chat.invite_target": "请选择尚未入群的其他玩家。",
   "text.krypt04mcg.chat.invite_operator": "只有游戏内邀请群组的创建者可以邀请玩家。",

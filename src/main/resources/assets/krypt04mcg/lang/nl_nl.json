@@ -20,7 +20,7 @@
   "text.krypt04mcg.chat.group_status": "MLS-epoch: %s, leden: %s, jouw index: %s",
   "text.krypt04mcg.chat.failed": "Bewerking voor versleutelde chat mislukt. Raadpleeg het clientlogboek.",
   "text.krypt04mcg.chat.direct_message": "OpenPGP • %s: %s",
-  "text.krypt04mcg.chat.group_message": "MLS • %s",
+  "text.krypt04mcg.chat.group_message": "MLS • %s: %s",
   "text.krypt04mcg.chat.invite_relay": "De server heeft het Krypt04Mcg-relaykanaal niet aangekondigd.",
   "text.krypt04mcg.chat.invite_target": "Kies een andere speler die niet in de groep zit.",
   "text.krypt04mcg.chat.invite_operator": "Alleen de maker van een uitnodigingsgroep kan spelers uitnodigen.",

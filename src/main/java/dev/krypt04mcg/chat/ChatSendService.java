@@ -200,10 +200,12 @@ public final class ChatSendService {
     }
 
     private void receiveMls(String sender, byte[] packet) throws Exception {
-        String text = mls.decrypt(packet);
-        if (text == null) return;
-        history.incomingGroup(GROUP, text);
-        notice.show("group_message", text);
+        var received = mls.decryptMessage(packet);
+        if (received == null) return;
+        String author = invites.managed() ? received.credentialName() : null;
+        if (author == null) author = "#" + received.senderLeaf();
+        history.incomingGroup(GROUP, author, received.text());
+        notice.show("group_message", author, received.text());
     }
 
     private void showGroupStatus() {

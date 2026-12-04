@@ -20,7 +20,7 @@
   "text.krypt04mcg.chat.group_status": "MLS-Epoche: %s, Mitglieder: %s, dein Index: %s",
   "text.krypt04mcg.chat.failed": "Verschlüsselte Chataktion fehlgeschlagen. Prüfe das Clientprotokoll.",
   "text.krypt04mcg.chat.direct_message": "OpenPGP • %s: %s",
-  "text.krypt04mcg.chat.group_message": "MLS • %s",
+  "text.krypt04mcg.chat.group_message": "MLS • %s: %s",
   "text.krypt04mcg.chat.invite_relay": "Der Server meldet keinen Krypt04Mcg-Relaykanal.",
   "text.krypt04mcg.chat.invite_target": "Wähle einen anderen Spieler außerhalb der Gruppe.",
   "text.krypt04mcg.chat.invite_operator": "Nur der Ersteller der Einladungsgruppe kann einladen.",

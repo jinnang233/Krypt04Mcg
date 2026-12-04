@@ -4,13 +4,48 @@ import org.bouncycastle.mls.codec.MLSInputStream;
 import org.bouncycastle.mls.codec.MLSMessage;
 import org.bouncycastle.mls.codec.MLSOutputStream;
 import org.bouncycastle.mls.codec.Welcome;
+import org.bouncycastle.mls.protocol.Group;
 import org.bouncycastle.mls.crypto.MlsCipherSuite;
 import org.bouncycastle.mls.codec.WireFormat;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class MlsChatTest {
+    @Test
+    void readsTheVerifiedLeafInsteadOfANameClaimedInAuthenticatedData() throws Exception {
+        var alice = new MlsChat();
+        alice.create("Alice");
+        var bob = new MlsChat();
+        var invite = alice.addInvited(bob.keyPackage("Bob"), "Bob");
+        invite.activate().run();
+        bob.join(invite.welcome());
+
+        // Use bcmls directly so a legitimate member can supply an arbitrary AAD name.
+        var field = MlsChat.class.getDeclaredField("group");
+        field.setAccessible(true);
+        Group bobGroup = (Group) field.get(bob);
+        byte[] packet = MLSOutputStream.encode(bobGroup.protect("Alice".getBytes(StandardCharsets.UTF_8),
+                "hello".getBytes(StandardCharsets.UTF_8), 0));
+        assertEquals(new MlsChat.ReceivedMessage(invite.addedLeaf(), "Bob", "hello"),
+                alice.decryptMessage(packet));
+        assertThrows(Exception.class, () -> alice.decryptMessage(packet));
+
+        var remove = alice.remove(invite.addedLeaf());
+        remove.activate().run();
+        var carol = new MlsChat();
+        var replacement = alice.addInvited(carol.keyPackage("Carol"), "Carol");
+        assertEquals(invite.addedLeaf(), replacement.addedLeaf());
+        replacement.activate().run();
+        carol.join(replacement.welcome());
+
+        assertNull(alice.decryptMessage(bob.encrypt("old epoch")));
+        assertEquals(new MlsChat.ReceivedMessage(replacement.addedLeaf(), "Carol", "new member"),
+                alice.decryptMessage(carol.encrypt("new member")));
+    }
+
     @Test
     void limitsKeyPackageLifetimeAndRejectsClassicalWelcome() throws Exception {
         var member = new MlsChat();

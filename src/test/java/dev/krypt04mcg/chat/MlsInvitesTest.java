@@ -30,7 +30,7 @@ class MlsInvitesTest {
             });
             client.transport.setLargeRelay((target, line) -> {
                 client.relayTargets.add(target);
-                clients.get(target).transport.receiveLargeRelayFragment(client.name, line);
+                clients.get(target).transport.receiveLargeRelayFragment(client.relaySender, line);
             });
         }
         alice.pin(bob);
@@ -65,16 +65,19 @@ class MlsInvitesTest {
         alice.transport.tick();
         assertEquals(java.util.Set.of("Bob", "Carol"), java.util.Set.copyOf(alice.relayTargets));
         assertTrue(alice.publicChat.isEmpty());
-        assertEquals(List.of("three members"), bob.groupMessages);
-        assertEquals(List.of("three members"), carol.groupMessages);
+        var firstGroupMessage = new MlsChat.ReceivedMessage(alice.mls.status().localLeaf(), "Alice", "three members");
+        assertEquals(List.of(firstGroupMessage), bob.groupMessages);
+        assertEquals(List.of(firstGroupMessage), carol.groupMessages);
 
         bob.relayTargets.clear();
+        bob.relaySender = "Mallory"; // A transport attribution is not an MLS identity.
         bob.invites.sendMessage("from a member");
         bob.transport.tick();
         assertEquals(java.util.Set.of("Alice", "Carol"), java.util.Set.copyOf(bob.relayTargets));
         assertTrue(bob.publicChat.isEmpty());
-        assertEquals(List.of("from a member"), alice.groupMessages);
-        assertEquals(List.of("three members", "from a member"), carol.groupMessages);
+        var secondGroupMessage = new MlsChat.ReceivedMessage(bob.mls.status().localLeaf(), "Bob", "from a member");
+        assertEquals(List.of(secondGroupMessage), alice.groupMessages);
+        assertEquals(List.of(firstGroupMessage, secondGroupMessage), carol.groupMessages);
 
         bob.pin(carol);
         carol.pin(bob);
@@ -94,8 +97,9 @@ class MlsInvitesTest {
         alice.invites.sendMessage("after removal");
         alice.transport.tick();
         assertEquals(java.util.Set.of("Carol"), java.util.Set.copyOf(alice.relayTargets));
-        assertEquals(List.of("three members"), bob.groupMessages);
-        assertEquals("after removal", carol.groupMessages.getLast());
+        assertEquals(List.of(firstGroupMessage), bob.groupMessages);
+        assertEquals(new MlsChat.ReceivedMessage(alice.mls.status().localLeaf(), "Alice", "after removal"),
+                carol.groupMessages.getLast());
 
         alice.transport.setRelay(() -> false, (target, line) -> fail("Unavailable relay was used"));
         alice.invites.sendMessage("fallback");
@@ -124,24 +128,26 @@ class MlsInvitesTest {
 
     private final class Client {
         private final String name;
+        private String relaySender;
         private final Path account;
         private final String fingerprint;
         private final OpenPgp pgp;
         private final MlsChat mls = new MlsChat();
         private final List<String> notices = new ArrayList<>();
         private final List<String> relayTargets = new ArrayList<>();
-        private final List<String> groupMessages = new ArrayList<>();
+        private final List<MlsChat.ReceivedMessage> groupMessages = new ArrayList<>();
         private final List<String> publicChat = new ArrayList<>();
         private final ChatTransport transport;
         private final MlsInvites invites;
 
         private Client(String name) throws Exception {
             this.name = name;
+            relaySender = name;
             account = root.resolve(name);
             pgp = new OpenPgp(account, name);
             fingerprint = pgp.exportKey();
             transport = new ChatTransport(() -> this, publicChat::add, new byte[32],
-                    (sender, packet) -> fail(), (sender, packet) -> groupMessages.add(mls.decrypt(packet)));
+                    (sender, packet) -> fail(), (sender, packet) -> groupMessages.add(mls.decryptMessage(packet)));
             transport.setRelay(() -> true, (target, line) -> fail("Unexpected ordinary relay payload"));
             invites = new MlsInvites(name, mls, pgp, transport, (key, args) -> notices.add(key));
             transport.setControlReceiver(invites::receive);

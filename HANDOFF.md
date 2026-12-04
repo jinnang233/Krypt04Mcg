@@ -40,9 +40,15 @@ The operator creates a group and invites a mutually pinned OpenPGP contact. The 
 
 ## MLS application messages over Custom Payload
 
-The game-invitation flow now places a Minecraft routing name in each MLS Basic Credential. The operator verifies the invitee's credential against the pinned OpenPGP sender before admission. The sender encrypts each group message once with MLS and queues the same ciphertext for each other member on the existing relay. A removal updates the routing list with the MLS tree. Manual file groups and connections without relay use ordinary chat. All game-invitation participants need this version and a freshly enrolled group. No relay plugin change was needed. Routing names do not provide per-message sender display.
+The game-invitation flow now places a Minecraft routing name in each MLS Basic Credential. The operator verifies the invitee's credential against the pinned OpenPGP sender before admission. The sender encrypts each group message once with MLS and queues the same ciphertext for each other member on the existing relay. A removal updates the routing list with the MLS tree. Manual file groups and connections without relay use ordinary chat. All game-invitation participants need this version and a freshly enrolled group. No relay plugin change was needed. Routing names in managed groups can be displayed after identifying the verified sender leaf.
 
 The shared simulated relay test covers operator and member sends, removal from the send list and ordinary-chat fallback. The loader builds still stop at Fabric Loom and NeoForm Runtime resolution, so in-game verification remains pending.
+
+## MLS sender attribution
+
+`MlsChat.decryptMessage` releases the body and sender only after the stock bcmls 1.87 `Group.unprotect` succeeds. The library omits the leaf from its result. The mod uses its public SenderData key derivation, AEAD and codec on the same PrivateMessage to read the leaf without a second ratchet step. There is no patched dependency or upstream submission. Game-invitation groups use the admitted leaf's player name. Manual groups display a leaf number. Chat feedback and transient group history share the same verified label.
+
+The shared test suite covers a relay name that differs from the MLS author, an authenticated-data name claim, replay rejection, reused leaf indices across epochs and manual-group index display. Live game rendering remains to be checked.
 
 ## Pending
 

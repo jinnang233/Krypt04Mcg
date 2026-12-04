@@ -20,7 +20,7 @@
   "text.krypt04mcg.chat.group_status": "حقبة MLS: %s، الأعضاء: %s، رقم عضويتك: %s",
   "text.krypt04mcg.chat.failed": "تعذرت عملية الدردشة المشفرة. راجع سجل العميل.",
   "text.krypt04mcg.chat.direct_message": "OpenPGP • %s: %s",
-  "text.krypt04mcg.chat.group_message": "MLS • %s",
+  "text.krypt04mcg.chat.group_message": "MLS • %s: %s",
   "text.krypt04mcg.chat.invite_relay": "لم يعلن الخادم عن قناة ترحيل Krypt04Mcg.",
   "text.krypt04mcg.chat.invite_target": "اختر لاعبًا آخر ليس في المجموعة.",
   "text.krypt04mcg.chat.invite_operator": "يمكن لمنشئ مجموعة الدعوات فقط إرسال الدعوات.",

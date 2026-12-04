@@ -1,6 +1,7 @@
 package dev.krypt04mcg.chat;
 
 import dev.krypt04mcg.config.Krypt04McgConfig;
+import dev.krypt04mcg.crypto.MlsChat;
 import dev.krypt04mcg.crypto.OpenPgp;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -49,6 +50,37 @@ class ChatSendServiceTest {
         assertEquals(0, chat.removeMember(1));
         assertEquals("remove_target", notices.getLast());
         assertTrue(chat.hasGroup());
+    }
+
+    @Test
+    void manualGroupShowsTheVerifiedLeafWithoutTrustingAnUnboundPlayerName() throws Exception {
+        var config = new Krypt04McgConfig();
+        var notices = new ArrayList<List<Object>>();
+        var receiver = new ChatSendService(root, "Bob", config, () -> null,
+                line -> fail(), (key, args) -> {
+                    if (key.equals("group_message")) notices.add(List.of(args));
+                }, (hash, path) -> {});
+        var operator = new MlsChat();
+        operator.create("UnboundName");
+        assertEquals(1, receiver.exportKeyPackage());
+        byte[] enrollment = Files.readAllBytes(root.resolve("keypackage.mls"));
+        var invite = operator.add(enrollment);
+        invite.activate().run();
+        Files.write(root.resolve("welcome.mls"), invite.welcome());
+        assertEquals(1, receiver.joinGroup(MlsChat.hash(invite.welcome())));
+
+        var connection = new Object();
+        var sender = new ChatTransport(() -> connection, line -> fail(), config.transportKey(),
+                (peer, packet) -> fail(), (peer, packet) -> fail());
+        sender.setRelay(() -> true, (peer, line) -> fail());
+        sender.setLargeRelay((peer, line) -> receiver.transport().receiveLargeRelayFragment("Forwarder", line));
+        sender.sendGroupRelay(List.of("Bob"), operator.encrypt("hello"));
+        sender.tick();
+
+        assertEquals(List.of(List.of("#0", "hello")), notices);
+        var entry = receiver.history().messagesForGroup(ChatSendService.GROUP).getFirst();
+        assertEquals("#0", entry.author());
+        assertEquals("hello", entry.message());
     }
 
     @Test

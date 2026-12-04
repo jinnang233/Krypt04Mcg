@@ -20,7 +20,7 @@
   "text.krypt04mcg.chat.group_status": "MLS dönemi: %s, üyeler: %s, üye sıranız: %s",
   "text.krypt04mcg.chat.failed": "Şifreli sohbet işlemi başarısız oldu. İstemci günlüğünü kontrol edin.",
   "text.krypt04mcg.chat.direct_message": "OpenPGP • %s: %s",
-  "text.krypt04mcg.chat.group_message": "MLS • %s",
+  "text.krypt04mcg.chat.group_message": "MLS • %s: %s",
   "text.krypt04mcg.chat.invite_relay": "Sunucu Krypt04Mcg aktarma kanalını duyurmadı.",
   "text.krypt04mcg.chat.invite_target": "Grupta olmayan başka bir oyuncu seçin.",
   "text.krypt04mcg.chat.invite_operator": "Yalnızca davet grubunu oluşturan kişi oyuncu davet edebilir.",

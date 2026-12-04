@@ -20,7 +20,7 @@
   "text.krypt04mcg.chat.group_status": "Epocha MLS: %s, členové: %s, váš index: %s",
   "text.krypt04mcg.chat.failed": "Operace šifrovaného chatu se nezdařila. Zkontrolujte protokol klienta.",
   "text.krypt04mcg.chat.direct_message": "OpenPGP • %s: %s",
-  "text.krypt04mcg.chat.group_message": "MLS • %s",
+  "text.krypt04mcg.chat.group_message": "MLS • %s: %s",
   "text.krypt04mcg.chat.invite_relay": "Server neoznámil kanál přenosu Krypt04Mcg.",
   "text.krypt04mcg.chat.invite_target": "Vyberte jiného hráče mimo skupinu.",
   "text.krypt04mcg.chat.invite_operator": "Zvat může pouze zakladatel skupiny s pozvánkami.",

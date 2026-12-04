@@ -20,7 +20,7 @@
   "text.krypt04mcg.chat.group_status": "MLS エポック: %s、メンバー: %s、自分のインデックス: %s",
   "text.krypt04mcg.chat.failed": "暗号化チャットの操作に失敗しました。クライアントログを確認してください。",
   "text.krypt04mcg.chat.direct_message": "OpenPGP • %s: %s",
-  "text.krypt04mcg.chat.group_message": "MLS • %s",
+  "text.krypt04mcg.chat.group_message": "MLS • %s: %s",
   "text.krypt04mcg.chat.invite_relay": "サーバーが Krypt04Mcg のリレーチャンネルを通知していません。",
   "text.krypt04mcg.chat.invite_target": "グループに所属していない別のプレイヤーを選んでください。",
   "text.krypt04mcg.chat.invite_operator": "招待制グループの作成者だけがプレイヤーを招待できます。",

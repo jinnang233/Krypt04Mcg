@@ -78,7 +78,7 @@ public final class ChatConversationStore {
      * @param message the message supplied to this operation
      */
     public synchronized void incoming(String player, String message) {
-        record(player, message, false, false);
+        record(player, message, false, false, null);
     }
 
     /**
@@ -88,11 +88,11 @@ public final class ChatConversationStore {
      * @param message the message supplied to this operation
      */
     public synchronized void outgoing(String player, String message) {
-        record(player, message, true, false);
+        record(player, message, true, false, null);
     }
 
-    public synchronized void incomingGroup(String group, String message) {
-        record(group, message, false, true);
+    public synchronized void incomingGroup(String group, String author, String message) {
+        record(group, message, false, true, author);
     }
 
     public synchronized void clearGroup() {
@@ -100,7 +100,7 @@ public final class ChatConversationStore {
     }
 
     public synchronized void outgoingGroup(String group, String message) {
-        record(group, message, true, true);
+        record(group, message, true, true, null);
     }
 
     /**
@@ -177,14 +177,15 @@ public final class ChatConversationStore {
      * @param message the message supplied to this operation
      * @param outgoing the outgoing supplied to this operation
      * @param group the group supplied to this operation
+     * @param author the verified label for a received MLS message, or null
      */
-    private void record(String target, String message, boolean outgoing, boolean group) {
+    private void record(String target, String message, boolean outgoing, boolean group, String author) {
         // Live conversations remain available even when persistent history is disabled.
         load();
         if (target == null || target.isBlank() || message == null || message.isBlank()) {
             return;
         }
-        entries.add(new Entry(target.trim(), message, outgoing, Instant.now(), group));
+        entries.add(new Entry(target.trim(), message, outgoing, Instant.now(), group, author));
         trim();
         if (!group) save();
     }
@@ -248,7 +249,7 @@ public final class ChatConversationStore {
         }
     }
 
-    public record Entry(String target, String message, boolean outgoing, Instant createdAt, boolean group) {
+    public record Entry(String target, String message, boolean outgoing, Instant createdAt, boolean group, String author) {
         /**
          * Reports whether valid holds for the encrypted conversation history.
          *

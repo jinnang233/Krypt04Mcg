@@ -20,7 +20,7 @@
   "text.krypt04mcg.chat.group_status": "Epoca MLS: %s, membri: %s, il tuo indice: %s",
   "text.krypt04mcg.chat.failed": "Operazione di chat cifrata non riuscita. Consulta il registro del client.",
   "text.krypt04mcg.chat.direct_message": "OpenPGP • %s: %s",
-  "text.krypt04mcg.chat.group_message": "MLS • %s",
+  "text.krypt04mcg.chat.group_message": "MLS • %s: %s",
   "text.krypt04mcg.chat.invite_relay": "Il server non ha annunciato il canale relay Krypt04Mcg.",
   "text.krypt04mcg.chat.invite_target": "Scegli un altro giocatore che non fa parte del gruppo.",
   "text.krypt04mcg.chat.invite_operator": "Solo chi ha creato un gruppo a inviti può invitare giocatori.",

@@ -20,7 +20,7 @@
   "text.krypt04mcg.chat.group_status": "MLS युग: %s, सदस्य: %s, आपका सूचकांक: %s",
   "text.krypt04mcg.chat.failed": "एन्क्रिप्टेड चैट कार्रवाई विफल रही। क्लाइंट लॉग देखें।",
   "text.krypt04mcg.chat.direct_message": "OpenPGP • %s: %s",
-  "text.krypt04mcg.chat.group_message": "MLS • %s",
+  "text.krypt04mcg.chat.group_message": "MLS • %s: %s",
   "text.krypt04mcg.chat.invite_relay": "सर्वर ने Krypt04Mcg रिले चैनल की घोषणा नहीं की है।",
   "text.krypt04mcg.chat.invite_target": "समूह से बाहर का कोई अन्य खिलाड़ी चुनें।",
   "text.krypt04mcg.chat.invite_operator": "केवल आमंत्रण समूह का निर्माता खिलाड़ियों को आमंत्रित कर सकता है।",

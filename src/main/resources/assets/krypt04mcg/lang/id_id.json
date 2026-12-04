@@ -20,7 +20,7 @@
   "text.krypt04mcg.chat.group_status": "Epoch MLS: %s, anggota: %s, indeks Anda: %s",
   "text.krypt04mcg.chat.failed": "Operasi obrolan terenkripsi gagal. Periksa log klien.",
   "text.krypt04mcg.chat.direct_message": "OpenPGP • %s: %s",
-  "text.krypt04mcg.chat.group_message": "MLS • %s",
+  "text.krypt04mcg.chat.group_message": "MLS • %s: %s",
   "text.krypt04mcg.chat.invite_relay": "Server belum mengumumkan kanal relai Krypt04Mcg.",
   "text.krypt04mcg.chat.invite_target": "Pilih pemain lain yang bukan anggota grup.",
   "text.krypt04mcg.chat.invite_operator": "Hanya pembuat grup undangan yang dapat mengundang pemain.",

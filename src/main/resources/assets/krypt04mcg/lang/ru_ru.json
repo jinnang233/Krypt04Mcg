@@ -20,7 +20,7 @@
   "text.krypt04mcg.chat.group_status": "Эпоха MLS: %s, участники: %s, ваш индекс: %s",
   "text.krypt04mcg.chat.failed": "Операция зашифрованного чата не выполнена. Проверьте журнал клиента.",
   "text.krypt04mcg.chat.direct_message": "OpenPGP • %s: %s",
-  "text.krypt04mcg.chat.group_message": "MLS • %s",
+  "text.krypt04mcg.chat.group_message": "MLS • %s: %s",
   "text.krypt04mcg.chat.invite_relay": "Сервер не объявил канал ретрансляции Krypt04Mcg.",
   "text.krypt04mcg.chat.invite_target": "Выберите другого игрока, который не состоит в группе.",
   "text.krypt04mcg.chat.invite_operator": "Приглашать игроков может только создатель группы по приглашениям.",
