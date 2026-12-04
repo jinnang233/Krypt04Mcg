@@ -50,9 +50,9 @@ final class Krypt04McgClient {
             chat.transport().setLargeRelay((target, line) ->
                     sendPayload.accept(new ChatFragmentPayload(target, line, ChatFragmentPayload.CONTROL_VERSION)));
             hud = new TransferProgressHud(progress, config);
-            OptionalClothConfig.registerSaveListener(clothConfigInstalled, updated -> {
-                ClientMessages.setMessagePrefix(updated.messagePrefix);
-                chat.applyConfig(updated);
+            OptionalClothConfig.registerSaveListener(clothConfigInstalled, transportKey -> {
+                ClientMessages.setMessagePrefix(config.messagePrefix);
+                chat.applyConfig(transportKey);
             });
         } catch (Exception error) {
             LOGGER.error("Krypt04Mcg could not initialize", error);

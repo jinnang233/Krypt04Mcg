@@ -14,11 +14,13 @@ Both loaders compile the Minecraft client code in `common/src/main/java`, includ
 
 ## Readability cleanup
 
-The shared chat screen reuses the input and history layout coordinates. Wrapped history lines keep the color of their message direction. The client message class drops an unused translation wrapper and the conversation store keeps comments about persistence and failure handling. All 53 core tests and an isolated wrap check passed. The Tests workflow for `f90b8bb` covers both loader builds. Check history rendering and scrolling in the game client.
+The shared chat screen reuses the input and history layout coordinates. Wrapped history lines keep the color of their message direction. The client message class drops an unused translation wrapper and the conversation store keeps comments about persistence and failure handling. All 53 core tests and an isolated wrap check passed. The Tests workflow for `f90b8bb` passed the Fabric and NeoForge builds on Ubuntu and Windows. Check history rendering and scrolling in the game client.
 
 `ChatTransport` now names the chat, relay and large relay receive paths. The receive limit and Provider eligibility stay tied to the path. All 53 core tests passed, including the updated check that direct messages go through the normal relay and are rejected on the large relay path.
 
 `OpenPgpKeys` owns local keys and pinned certificates. `ChatText` holds the same UTF-8 and character rules for OpenPGP and MLS. `OpenPgp` still handles encryption, signature checks and replay. All 53 core tests passed after the extraction.
+
+Cloth Config validates the two protocol selections and decodes the transport key before copying settings into the live config. The save callback passes the decoded key to the chat service. The core suite now passes 54 tests, including a reload check that keeps the group and its history on a transport-key change and clears them when the MLS suite changes. Check the branch's Tests workflow for the combined changes. Verify wrapping and saving settings in a live client.
 
 ## Hybrid algorithms
 

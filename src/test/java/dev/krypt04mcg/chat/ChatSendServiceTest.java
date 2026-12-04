@@ -37,6 +37,25 @@ class ChatSendServiceTest {
     }
 
     @Test
+    void applyingConfigClearsTheGroupOnlyWhenItsSuiteChanges() throws Exception {
+        var config = new Krypt04McgConfig();
+        var chat = new ChatSendService(root, "Alice", config, () -> null,
+                line -> fail(), (key, args) -> {}, (value, path) -> fail());
+        assertEquals(1, chat.createGroup());
+        chat.history().outgoingGroup(ChatSendService.GROUP, "saved in this session");
+
+        config.obfuscationKey = "01".repeat(32);
+        chat.applyConfig(config.validatedTransportKey());
+        assertTrue(chat.hasGroup());
+        assertEquals(1, chat.history().messagesForGroup(ChatSendService.GROUP).size());
+
+        config.mlsAlgorithm = MlsChat.Algorithm.MLKEM768_AES256GCM_SHA384_MLDSA65;
+        chat.applyConfig(config.validatedTransportKey());
+        assertFalse(chat.hasGroup());
+        assertTrue(chat.history().messagesForGroup(ChatSendService.GROUP).isEmpty());
+    }
+
+    @Test
     void removeExplainsAnInactiveGroupOwnLeafAndEmptySlot() throws Exception {
         var notices = new ArrayList<String>();
         var chat = new ChatSendService(root, "Alice", new Krypt04McgConfig(), () -> null,

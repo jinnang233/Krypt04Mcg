@@ -15,19 +15,10 @@ import java.util.function.UnaryOperator;
 final class ClothConfigBridge {
     private static boolean registered;
     private static Krypt04McgConfig runtimeConfig;
-    private static final List<Consumer<Krypt04McgConfig>> SAVE_LISTENERS = new ArrayList<>();
+    private static final List<Consumer<byte[]>> SAVE_LISTENERS = new ArrayList<>();
 
-    /**
-     * Prevents direct instantiation of this stateless utility.
-     */
-    private ClothConfigBridge() {
-    }
+    private ClothConfigBridge() {}
 
-    /**
-     * Returns the recorded runtime config for the cloth config bridge.
-     *
-     * @return the result described above
-     */
     static Krypt04McgConfig load() {
         register();
         ConfigHolder<ClothKrypt04McgConfig> holder = AutoConfig.getConfigHolder(ClothKrypt04McgConfig.class);
@@ -39,12 +30,7 @@ final class ClothConfigBridge {
         return runtimeConfig;
     }
 
-    /**
-     * Registers save listener for the cloth config bridge.
-     *
-     * @param listener the listener supplied to this operation
-     */
-    static void registerSaveListener(Consumer<Krypt04McgConfig> listener) {
+    static void registerSaveListener(Consumer<byte[]> listener) {
         register();
         SAVE_LISTENERS.add(listener);
     }
@@ -54,26 +40,21 @@ final class ClothConfigBridge {
         return parent -> AutoConfigClient.getConfigScreen(ClothKrypt04McgConfig.class, parent).get();
     }
 
-    /**
-     * Registers the supported callbacks and channels for the cloth config bridge.
-     */
     private static void register() {
         if (registered) {
             return;
         }
         AutoConfig.register(ClothKrypt04McgConfig.class, GsonConfigSerializer::new);
         AutoConfig.getConfigHolder(ClothKrypt04McgConfig.class).registerSaveListener((holder, config) -> {
+            byte[] transportKey;
             try {
-                var validated = config.toCoreConfig();
-                validated.openPgpAlgorithm();
-                validated.mlsAlgorithm();
-                validated.transportKey();
+                transportKey = config.toCoreConfig().validatedTransportKey();
             } catch (IllegalArgumentException invalid) {
                 return InteractionResult.FAIL;
             }
             if (runtimeConfig != null) {
                 config.copyTo(runtimeConfig);
-                SAVE_LISTENERS.forEach(listener -> listener.accept(runtimeConfig));
+                SAVE_LISTENERS.forEach(listener -> listener.accept(transportKey));
             }
             return InteractionResult.SUCCESS;
         });

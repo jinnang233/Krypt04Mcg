@@ -25,7 +25,7 @@ public final class OptionalClothConfig {
         }
     }
 
-    public static void registerSaveListener(boolean installed, Consumer<Krypt04McgConfig> listener) {
+    public static void registerSaveListener(boolean installed, Consumer<byte[]> listener) {
         if (!installed) return;
         try {
             ClothConfigBridge.registerSaveListener(listener);

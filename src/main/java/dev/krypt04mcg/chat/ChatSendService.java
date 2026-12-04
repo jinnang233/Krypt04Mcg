@@ -50,10 +50,9 @@ public final class ChatSendService {
         Krypt04McgApi.initialize(transport.api());
     }
 
-    public void applyConfig(Krypt04McgConfig updated) {
-        updated.openPgpAlgorithm();
-        updated.mlsAlgorithm();
-        transport.setKey(updated.transportKey());
+    /** Refreshes the transport and MLS state after the live settings are updated. */
+    public void applyConfig(byte[] transportKey) {
+        transport.setKey(transportKey);
         if (mls.syncConfig()) {
             invites.clear();
             history.clearGroup();

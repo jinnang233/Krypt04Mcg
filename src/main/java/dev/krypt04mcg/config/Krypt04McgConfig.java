@@ -30,6 +30,13 @@ public final class Krypt04McgConfig {
         return mlsAlgorithm;
     }
 
+    /** Validates the protocol settings and returns the decoded transport key. */
+    public byte[] validatedTransportKey() {
+        openPgpAlgorithm();
+        mlsAlgorithm();
+        return transportKey();
+    }
+
     public byte[] transportKey() {
         if (obfuscationKey == null) throw new IllegalArgumentException("Missing obfuscation key");
         String key = obfuscationKey.isBlank() ? DEFAULT_KEY : obfuscationKey.trim();
