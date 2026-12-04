@@ -40,6 +40,9 @@ public final class Krypt04McgChatScreen extends Screen {
     private int panelWidth;
     private int panelHeight;
     private int listWidth;
+    private int contentX;
+    private int contentWidth;
+    private int messageY;
     private int listScrollOffset;
 
     public Krypt04McgChatScreen(ChatSendService chatSendService,
@@ -58,12 +61,14 @@ public final class Krypt04McgChatScreen extends Screen {
         panelX = (width - panelWidth) / 2;
         panelY = Math.max(16, (height - panelHeight) / 2);
         listWidth = Math.min(170, Math.max(126, panelWidth / 3));
+        contentX = panelX + listWidth + 14;
+        contentWidth = panelWidth - listWidth - 28;
+        int buttonY = panelY + panelHeight - 8 - BUTTON_HEIGHT;
+        messageY = buttonY - BUTTON_HEIGHT - MESSAGE_BOTTOM_GAP;
 
         addTargetRows();
 
-        int rightX = panelX + listWidth + 14;
-        int rightWidth = panelWidth - listWidth - 28;
-        playerBox = new EditBox(font, rightX, panelY + 38, rightWidth, 20,
+        playerBox = new EditBox(font, contentX, panelY + 38, contentWidth, 20,
                 Component.translatable("text.krypt04mcg.gui.player"));
         playerBox.setMaxLength(32);
         playerBox.setHint(Component.translatable("text.krypt04mcg.gui.player_hint"));
@@ -73,9 +78,7 @@ public final class Krypt04McgChatScreen extends Screen {
         }
         addRenderableWidget(playerBox);
 
-        int buttonY = panelY + panelHeight - 8 - BUTTON_HEIGHT;
-        int messageY = buttonY - BUTTON_HEIGHT - MESSAGE_BOTTOM_GAP;
-        messageBox = new EditBox(font, rightX, messageY, rightWidth, 20,
+        messageBox = new EditBox(font, contentX, messageY, contentWidth, 20,
                 Component.translatable("text.krypt04mcg.gui.message"));
         messageBox.setMaxLength(512);
         messageBox.setHint(Component.translatable("text.krypt04mcg.gui.message_hint"));
@@ -83,7 +86,7 @@ public final class Krypt04McgChatScreen extends Screen {
         setInitialFocus(messageBox);
 
         addRenderableWidget(Button.builder(Component.translatable("text.krypt04mcg.gui.send"), button -> send())
-                .bounds(rightX, buttonY, rightWidth, BUTTON_HEIGHT)
+                .bounds(contentX, buttonY, contentWidth, BUTTON_HEIGHT)
                 .build());
     }
 
@@ -94,21 +97,18 @@ public final class Krypt04McgChatScreen extends Screen {
         graphics.fill(panelX, panelY + 26, panelX + listWidth, panelY + panelHeight, LIST_COLOR);
 
         Target target = currentTarget();
-        String receiver = target.displayName();
-        int rightX = panelX + listWidth + 14;
-        int rightWidth = panelWidth - listWidth - 28;
+        String receiver = target.inputName();
         int historyTop = panelY + 78;
-        int historyBottom = Math.max(historyTop + 1,
-                (panelY + panelHeight - 8 - BUTTON_HEIGHT) - BUTTON_HEIGHT - MESSAGE_BOTTOM_GAP - 8);
-        graphics.fill(rightX, historyTop, rightX + rightWidth, historyBottom, 0x6A071016);
+        int historyBottom = Math.max(historyTop + 1, messageY - 8);
+        graphics.fill(contentX, historyTop, contentX + contentWidth, historyBottom, 0x6A071016);
 
         graphics.nextStratum();
         graphics.text(font, title, panelX + 12, panelY + 9, 0xFFE8F3FF, false);
         graphics.text(font, Component.translatable("text.krypt04mcg.gui.players"), panelX + 12, panelY + 36, 0xFFAFC4D6, false);
-        graphics.text(font, Component.translatable("text.krypt04mcg.gui.player"), rightX, panelY + 28, 0xFFAFC4D6, false);
+        graphics.text(font, Component.translatable("text.krypt04mcg.gui.player"), contentX, panelY + 28, 0xFFAFC4D6, false);
         graphics.text(font, Component.translatable("text.krypt04mcg.gui.conversation", receiver.isEmpty() ? "-" : receiver),
-                rightX, panelY + 66, 0xFFAFC4D6, false);
-        drawHistory(graphics, receiver, rightX + 8, historyTop + 8, rightWidth - 16, historyBottom - historyTop - 16);
+                contentX, panelY + 66, 0xFFAFC4D6, false);
+        drawHistory(graphics, target, contentX + 8, historyTop + 8, contentWidth - 16, historyBottom - historyTop - 16);
 
         if (targets.isEmpty()) {
             graphics.text(font, Component.translatable("text.krypt04mcg.gui.no_players"), panelX + 12,
@@ -161,7 +161,6 @@ public final class Krypt04McgChatScreen extends Screen {
         return Math.max(0, (panelHeight - 64) / 20);
     }
 
-
     private void selectTarget(int index) {
         if (index < 0 || index >= targets.size()) {
             return;
@@ -180,7 +179,6 @@ public final class Krypt04McgChatScreen extends Screen {
             listScrollOffset = selectedTarget - visibleRows + 1;
         }
         listScrollOffset = Math.clamp(listScrollOffset, 0, Math.max(0, targets.size() - visibleRows));
-        refreshTargetRows();
     }
 
     private void refreshTargetRows() {
@@ -189,32 +187,32 @@ public final class Krypt04McgChatScreen extends Screen {
         }
     }
 
-    private void drawHistory(GuiGraphicsExtractor graphics, String receiver, int x, int y, int width, int height) {
-        if (receiver.isEmpty()) {
+    private void drawHistory(GuiGraphicsExtractor graphics, Target target, int x, int y, int width, int height) {
+        if (width <= 0 || height <= 0) return;
+        if (target.inputName().isEmpty()) {
             graphics.text(font, Component.translatable("text.krypt04mcg.gui.empty_conversation"), x, y, 0xFF8899A6, false);
             return;
         }
-        Target target = currentTarget();
-        List<String> lines = historyLines(target, width);
+        List<HistoryLine> lines = historyLines(target, width);
         int maxLines = Math.max(1, height / 10);
         int start = Math.max(0, lines.size() - maxLines);
         for (int i = start; i < lines.size(); i++) {
-            String line = lines.get(i);
-            int color = line.startsWith(">") ? OUTGOING_COLOR : INCOMING_COLOR;
-            graphics.text(font, line, x, y + (i - start) * 10, color, false);
+            HistoryLine line = lines.get(i);
+            graphics.text(font, line.text(), x, y + (i - start) * 10, line.color(), false);
         }
     }
 
-    private List<String> historyLines(Target target, int width) {
-        List<String> lines = new ArrayList<>();
+    private List<HistoryLine> historyLines(Target target, int width) {
+        List<HistoryLine> lines = new ArrayList<>();
         List<ChatConversationStore.Entry> entries = target.group()
                 ? conversationStore.messagesForGroup(target.name())
                 : conversationStore.messagesFor(target.name());
         for (ChatConversationStore.Entry entry : entries) {
             String prefix = entry.outgoing() ? "> " : "< ";
+            int color = entry.outgoing() ? OUTGOING_COLOR : INCOMING_COLOR;
             if (entry.author() != null) prefix += entry.author() + ": ";
             for (String wrapped : wrap(prefix + entry.message(), width)) {
-                lines.add(wrapped);
+                lines.add(new HistoryLine(wrapped, color));
             }
         }
         return lines;
@@ -223,23 +221,21 @@ public final class Krypt04McgChatScreen extends Screen {
     private List<String> wrap(String text, int maxWidth) {
         List<String> lines = new ArrayList<>();
         String remaining = text;
-        while (font.width(remaining) > maxWidth) {
-            String line = font.plainSubstrByWidth(remaining, maxWidth);
+        String indent = "";
+        while (!remaining.isEmpty()) {
+            String line = font.plainSubstrByWidth(remaining, Math.max(0, maxWidth - font.width(indent)));
             if (line.isEmpty()) {
                 int end = remaining.offsetByCodePoints(0, 1);
                 line = remaining.substring(0, end);
             }
             int breakAt = line.lastIndexOf(' ');
-            if (breakAt > 2 && line.length() < remaining.length()) {
+            if (breakAt > 0 && breakAt + indent.length() > 2 && line.length() < remaining.length()) {
                 line = line.substring(0, breakAt);
             }
-            lines.add(line);
+            lines.add(indent + line);
             remaining = remaining.substring(line.length()).stripLeading();
-            if (!remaining.isEmpty()) {
-                remaining = "  " + remaining;
-            }
+            indent = "  ";
         }
-        lines.add(remaining);
         return lines;
     }
 
@@ -289,20 +285,18 @@ public final class Krypt04McgChatScreen extends Screen {
         targets.sort(Target::compareTo);
     }
 
+    private record HistoryLine(String text, int color) {}
+
     private record Target(String name, boolean group) implements Comparable<Target> {
-            private String inputName() {
+        private String inputName() {
             return group ? "#" + name : name;
         }
 
-            private String displayName() {
-            return inputName();
-        }
-
-            private boolean sameTarget(Target other) {
+        private boolean sameTarget(Target other) {
             return group == other.group && name.equalsIgnoreCase(other.name);
         }
 
-            @Override
+        @Override
         public int compareTo(Target other) {
             if (group != other.group) {
                 return group ? 1 : -1;
@@ -314,13 +308,13 @@ public final class Krypt04McgChatScreen extends Screen {
     private final class TargetRowWidget extends AbstractWidget {
         private final int visibleIndex;
 
-            private TargetRowWidget(int visibleIndex, int x, int y, int width, int height) {
+        private TargetRowWidget(int visibleIndex, int x, int y, int width, int height) {
             super(x, y, width, height, Component.empty());
             this.visibleIndex = visibleIndex;
             refresh();
         }
 
-            @Override
+        @Override
         protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             int targetIndex = targetIndex();
             if (targetIndex >= targets.size()) {
@@ -331,11 +325,11 @@ public final class Krypt04McgChatScreen extends Screen {
                 graphics.fill(getX(), getY(), getRight(), getBottom(), selected ? SELECTED_COLOR : 0x66344952);
             }
             graphics.nextStratum();
-            graphics.text(font, truncate(targets.get(targetIndex).displayName(), getWidth() - 8),
+            graphics.text(font, truncate(targets.get(targetIndex).inputName(), getWidth() - 8),
                     getX() + 6, getY() + 5, 0xFFFFFFFF, false);
         }
 
-            @Override
+        @Override
         public void onClick(MouseButtonEvent event, boolean doubleClick) {
             int targetIndex = targetIndex();
             if (targetIndex < targets.size()) {
@@ -343,20 +337,20 @@ public final class Krypt04McgChatScreen extends Screen {
             }
         }
 
-            @Override
+        @Override
         protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
             defaultButtonNarrationText(narrationElementOutput);
         }
 
-            private void refresh() {
+        private void refresh() {
             int targetIndex = targetIndex();
             visible = targetIndex < targets.size();
             setMessage(visible
-                    ? Component.translatable("text.krypt04mcg.gui.target", targets.get(targetIndex).displayName())
+                    ? Component.translatable("text.krypt04mcg.gui.target", targets.get(targetIndex).inputName())
                     : Component.empty());
         }
 
-            private int targetIndex() {
+        private int targetIndex() {
             return listScrollOffset + visibleIndex;
         }
     }

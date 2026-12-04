@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
+/** Keeps live direct and group conversations. Only direct conversations can be persisted. */
 public final class ChatConversationStore {
     private static final int MAX_MESSAGES = 300;
     private static final Type ENTRIES_TYPE = new TypeToken<List<Entry>>() {
@@ -30,40 +31,20 @@ public final class ChatConversationStore {
     private final SensitiveFileStore sensitiveFiles;
     private boolean loaded;
 
-    /**
-     * Creates a chat conversation store with the supplied dependencies and initial state.
-     */
     public ChatConversationStore() {
         this.historyFile = null;
         this.enabled = () -> true;
         this.sensitiveFiles = null;
     }
 
-    /**
-     * Creates a chat conversation store with the supplied dependencies and initial state.
-     *
-     * @param root the account or configuration storage root
-     */
     public ChatConversationStore(Path root) {
         this(root, true);
     }
 
-    /**
-     * Creates a chat conversation store with the supplied dependencies and initial state.
-     *
-     * @param root the account or configuration storage root
-     * @param enabled the enabled supplied to this operation
-     */
     public ChatConversationStore(Path root, boolean enabled) {
         this(root, () -> enabled);
     }
 
-    /**
-     * Creates a chat conversation store with the supplied dependencies and initial state.
-     *
-     * @param root the account or configuration storage root
-     * @param enabled the enabled supplied to this operation
-     */
     public ChatConversationStore(Path root, BooleanSupplier enabled) {
         this.historyFile = root.resolve("cache").resolve("conversations.json");
         this.enabled = enabled;
@@ -71,22 +52,10 @@ public final class ChatConversationStore {
         load();
     }
 
-    /**
-     * Performs the incoming operation for the encrypted conversation history.
-     *
-     * @param player the player supplied to this operation
-     * @param message the message supplied to this operation
-     */
     public synchronized void incoming(String player, String message) {
         record(player, message, false, false, null);
     }
 
-    /**
-     * Performs the outgoing operation for the encrypted conversation history.
-     *
-     * @param player the player supplied to this operation
-     * @param message the message supplied to this operation
-     */
     public synchronized void outgoing(String player, String message) {
         record(player, message, true, false, null);
     }
@@ -103,51 +72,22 @@ public final class ChatConversationStore {
         record(group, message, true, true, null);
     }
 
-    /**
-     * Performs the messages for operation for the encrypted conversation history.
-     *
-     * @param player the player supplied to this operation
-     * @return the result described above
-     */
     public synchronized List<Entry> messagesFor(String player) {
         return messagesForTarget(player, false);
     }
 
-    /**
-     * Performs the messages for group operation for the encrypted conversation history.
-     *
-     * @param group the group supplied to this operation
-     * @return the result described above
-     */
     public synchronized List<Entry> messagesForGroup(String group) {
         return messagesForTarget(group, true);
     }
 
-    /**
-     * Performs the peers operation for the encrypted conversation history.
-     *
-     * @return the result described above
-     */
     public synchronized List<String> peers() {
         return targets(false);
     }
 
-    /**
-     * Performs the groups operation for the encrypted conversation history.
-     *
-     * @return the result described above
-     */
     public synchronized List<String> groups() {
         return targets(true);
     }
 
-    /**
-     * Performs the messages for target operation for the encrypted conversation history.
-     *
-     * @param target the target supplied to this operation
-     * @param group the group supplied to this operation
-     * @return the result described above
-     */
     private List<Entry> messagesForTarget(String target, boolean group) {
         return entries.stream()
                 .filter(entry -> entry.group() == group)
@@ -155,12 +95,6 @@ public final class ChatConversationStore {
                 .toList();
     }
 
-    /**
-     * Performs the targets operation for the encrypted conversation history.
-     *
-     * @param group the group supplied to this operation
-     * @return the result described above
-     */
     private List<String> targets(boolean group) {
         Set<String> targets = new LinkedHashSet<>();
         entries.stream()
@@ -170,15 +104,6 @@ public final class ChatConversationStore {
         return List.copyOf(targets);
     }
 
-    /**
-     * Performs the record operation for the encrypted conversation history.
-     *
-     * @param target the target supplied to this operation
-     * @param message the message supplied to this operation
-     * @param outgoing the outgoing supplied to this operation
-     * @param group the group supplied to this operation
-     * @param author the verified label for a received MLS message, or null
-     */
     private void record(String target, String message, boolean outgoing, boolean group, String author) {
         // Live conversations remain available even when persistent history is disabled.
         load();
@@ -190,9 +115,6 @@ public final class ChatConversationStore {
         if (!group) save();
     }
 
-    /**
-     * Performs the load operation for the encrypted conversation history.
-     */
     private void load() {
         if (loaded) {
             return;
@@ -204,15 +126,16 @@ public final class ChatConversationStore {
         try {
             boolean legacyPlaintext = !SensitiveFileStore.isEncrypted(historyFile);
             if (!enabled.getAsBoolean()) {
+                // Protect older plaintext history without loading it into the current session.
                 if (legacyPlaintext) {
                     sensitiveFiles.writeString(historyFile, Files.readString(historyFile, StandardCharsets.UTF_8));
                 }
                 return;
             }
             loaded = true;
-            List<Entry> loaded = gson.fromJson(sensitiveFiles.readString(historyFile), ENTRIES_TYPE);
-            if (loaded != null) {
-                List<Entry> history = loaded.stream()
+            List<Entry> savedEntries = gson.fromJson(sensitiveFiles.readString(historyFile), ENTRIES_TYPE);
+            if (savedEntries != null) {
+                List<Entry> history = savedEntries.stream()
                         .filter(Entry::isValid)
                         .toList();
                 entries.addAll(0, history);
@@ -226,9 +149,6 @@ public final class ChatConversationStore {
         }
     }
 
-    /**
-     * Performs the save operation for the encrypted conversation history.
-     */
     private void save() {
         if (!enabled.getAsBoolean() || historyFile == null) {
             return;
@@ -240,9 +160,6 @@ public final class ChatConversationStore {
         }
     }
 
-    /**
-     * Performs the trim operation for the encrypted conversation history.
-     */
     private void trim() {
         while (entries.size() > MAX_MESSAGES) {
             entries.removeFirst();
@@ -250,11 +167,6 @@ public final class ChatConversationStore {
     }
 
     public record Entry(String target, String message, boolean outgoing, Instant createdAt, boolean group, String author) {
-        /**
-         * Reports whether valid holds for the encrypted conversation history.
-         *
-         * @return whether the condition or operation described above succeeds
-         */
         private boolean isValid() {
             return target != null && !target.isBlank()
                     && message != null && !message.isBlank()
