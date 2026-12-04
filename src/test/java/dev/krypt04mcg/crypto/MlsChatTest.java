@@ -193,9 +193,9 @@ class MlsChatTest {
             invite.activate().run();
             member.join(invite.welcome(), MlsChat.hash(invite.welcome()));
 
-            byte[] encrypted = operator.encrypt("x".repeat(OpenPgp.MAX_TEXT_BYTES));
+            byte[] encrypted = operator.encrypt("x".repeat(ChatText.MAX_TEXT_BYTES));
             assertTrue(encrypted.length <= dev.krypt04mcg.chat.ChatTransport.MAX_MESSAGE_BYTES);
-            assertEquals("x".repeat(OpenPgp.MAX_TEXT_BYTES), member.decrypt(encrypted));
+            assertEquals("x".repeat(ChatText.MAX_TEXT_BYTES), member.decrypt(encrypted));
         }
 
         // Verify 8-member Welcome fits MAX_CONTROL_BYTES even for ML-KEM-1024 + ML-DSA-87, and syncConfig resets mismatched groups.

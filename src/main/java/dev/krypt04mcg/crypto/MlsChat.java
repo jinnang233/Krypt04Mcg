@@ -251,7 +251,7 @@ public final class MlsChat {
     public byte[] encrypt(String text) throws Exception {
         Group current = requireGroup();
         requireMatchingSuite(current);
-        return MLSOutputStream.encode(current.protect(new byte[0], OpenPgp.textBytes(text), 0));
+        return MLSOutputStream.encode(current.protect(new byte[0], ChatText.encode(text), 0));
     }
 
     public String decrypt(byte[] ciphertext) throws Exception {
@@ -266,7 +266,7 @@ public final class MlsChat {
         if (message.getContentType() != ContentType.APPLICATION
                 || message.getEpoch() != current.getEpoch()) return null;
 
-        String text = OpenPgp.decodeText(current.unprotect(message)[1]);
+        String text = ChatText.decode(current.unprotect(message)[1]);
         var sender = readVerifiedSender(current, message.privateMessage);
         var leaf = current.getTree().getLeafNode(sender);
         if (leaf == null) throw new IOException("Missing verified MLS member");

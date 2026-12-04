@@ -18,6 +18,8 @@ The shared chat screen reuses the input and history layout coordinates. Wrapped 
 
 `ChatTransport` now names the chat, relay and large relay receive paths. The receive limit and Provider eligibility stay tied to the path. All 53 core tests passed, including the updated check that direct messages go through the normal relay and are rejected on the large relay path.
 
+`OpenPgpKeys` owns local keys and pinned certificates. `ChatText` holds the same UTF-8 and character rules for OpenPGP and MLS. `OpenPgp` still handles encryption, signature checks and replay. All 53 core tests passed after the extraction.
+
 ## Hybrid algorithms
 
 Both builds use Bouncy Castle 1.87. OpenPGP uses RFC 9980 v6 composite certificates, ML-KEM-768 + X25519, ML-DSA-65 + Ed25519, and AES-256-OCB for outgoing data. The previous alpha's classical local secret is left at its original path. Re-export the new certificate and repin contacts.

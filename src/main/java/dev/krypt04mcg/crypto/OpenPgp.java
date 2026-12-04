@@ -3,7 +3,6 @@ package dev.krypt04mcg.crypto;
 import dev.krypt04mcg.chat.ChatTransport;
 import dev.krypt04mcg.config.Krypt04McgConfig;
 import dev.krypt04mcg.util.SecureFiles;
-import dev.krypt04mcg.util.SensitiveFileStore;
 import org.bouncycastle.bcpg.AEADAlgorithmTags;
 import org.bouncycastle.bcpg.BCPGInputStream;
 import org.bouncycastle.bcpg.CompressionAlgorithmTags;
@@ -28,10 +27,6 @@ import org.bouncycastle.openpgp.operator.PGPKeyPairGenerator;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.CharBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -45,11 +40,10 @@ import java.util.Date;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Supplier;
 
-/** Signed, encrypted OpenPGP messages and locally pinned OpenPGP certificates. */
+/** Signed and encrypted OpenPGP chat and control messages. */
 public final class OpenPgp {
     /**
      * Selectable OpenPGP v6 algorithm profiles where both KEM and signature are post-quantum or post-quantum hybrid algorithms.
@@ -159,23 +153,17 @@ public final class OpenPgp {
 
     private static final MessageEncryptionMechanism DATA_ENCRYPTION =
             MessageEncryptionMechanism.aead(SymmetricKeyAlgorithmTags.AES_256, AEADAlgorithmTags.OCB);
-    public static final int MAX_TEXT_BYTES = 4096;
-    private static final int MAX_CERTIFICATE_BYTES = 128 * 1024;
+    public static final int MAX_TEXT_BYTES = ChatText.MAX_TEXT_BYTES;
     private static final int REPLAY_ENTRIES = 512;
     private static final Duration SIGNATURE_AGE = Duration.ofMinutes(5);
-    private static final Duration CLOCK_SKEW = Duration.ofSeconds(60);
+    static final Duration CLOCK_SKEW = Duration.ofSeconds(60);
     private static final Duration REPLAY_TTL = SIGNATURE_AGE.plus(CLOCK_SKEW);
     private final BcOpenPGPApi pgp = new BcOpenPGPApi();
-    private final Path root;
-    private final Path contacts;
+    private final OpenPgpKeys keys;
     private final Path replayCache;
-    private final SensitiveFileStore sensitive;
-    private final String owner;
     private final Supplier<Algorithm> algorithm;
     private final Clock clock;
     private final LinkedHashMap<String, Instant> seen = new LinkedHashMap<>();
-    private OpenPGPKey local;
-    private Algorithm localAlgorithm;
 
     public OpenPgp(Path root, String owner) throws IOException {
         this(root, owner, () -> Algorithm.DEFAULT, Clock.systemUTC());
@@ -198,53 +186,32 @@ public final class OpenPgp {
     }
 
     OpenPgp(Path root, String owner, Supplier<Algorithm> algorithm, Clock clock) throws IOException {
-        this.root = root;
-        this.owner = owner;
         this.algorithm = Objects.requireNonNull(algorithm, "Missing OpenPGP algorithm supplier");
         this.clock = clock;
-        contacts = root.resolve("contacts");
         replayCache = root.resolve("replay-cache.txt");
-        SecureFiles.createPrivateDirectories(root);
-        SecureFiles.createPrivateDirectories(contacts);
-        sensitive = new SensitiveFileStore(root);
+        keys = new OpenPgpKeys(root, owner, pgp, clock);
         loadReplayCache();
     }
 
     public String exportKey() throws Exception {
-        Algorithm current = currentAlgorithm();
-        var certificate = localKey(true, current).toCertificate();
-        SecureFiles.atomicWrite(root.resolve("public.asc"),
-                certificate.toAsciiArmoredString().getBytes(StandardCharsets.US_ASCII));
-        return fingerprint(certificate);
+        return keys.exportKey(currentAlgorithm());
     }
 
     public void importContact(String player, String expectedFingerprint) throws Exception {
-        Algorithm current = currentAlgorithm();
-        var certificate = readCertificate(root.resolve("contact.asc"), current);
-        if (!fingerprint(certificate).equalsIgnoreCase(expectedFingerprint)) {
-            throw new IOException("OpenPGP certificate fingerprint does not match");
-        }
-        Path target = contactPath(player, current);
-        SecureFiles.atomicWrite(target, certificate.toAsciiArmoredString().getBytes(StandardCharsets.US_ASCII));
+        keys.importContact(player, expectedFingerprint, currentAlgorithm());
     }
 
     public boolean hasContact(String player) {
-        return Files.isRegularFile(contactPath(player, currentAlgorithm()), LinkOption.NOFOLLOW_LINKS);
+        return keys.hasContact(player, currentAlgorithm());
     }
 
     public List<String> contacts() throws IOException {
-        Path dir = contactsDir(currentAlgorithm());
-        if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) return List.of();
-        try (var files = Files.list(dir)) {
-            return files.map(path -> path.getFileName().toString())
-                    .filter(name -> name.matches("[a-z0-9_]{1,16}\\.asc"))
-                    .map(name -> name.substring(0, name.length() - 4)).toList();
-        }
+        return keys.contacts(currentAlgorithm());
     }
 
     public byte[] encrypt(String recipient, String text) throws Exception {
         Algorithm current = currentAlgorithm();
-        return encryptMessage(recipient, textBytes(text, current.maxTextBytes()), current, ChatTransport.MAX_MESSAGE_BYTES);
+        return encryptMessage(recipient, ChatText.encode(text, current.maxTextBytes()), current, ChatTransport.MAX_MESSAGE_BYTES);
     }
 
     public byte[] encryptControl(String recipient, byte[] payload) throws Exception {
@@ -258,8 +225,8 @@ public final class OpenPgp {
     }
 
     private byte[] encryptMessage(String recipient, byte[] message, Algorithm current, int limit) throws Exception {
-        OpenPGPCertificate certificate = readCertificate(contactPath(recipient, current), current);
-        Date validAt = keyValidityTime();
+        OpenPGPCertificate certificate = keys.readContact(recipient, current);
+        Date validAt = keys.keyValidityTime();
         var buffer = new ByteArrayOutputStream();
         var generator = pgp.signAndOrEncryptMessage()
                 .setArmored(false)
@@ -276,7 +243,7 @@ public final class OpenPgp {
                 .setSigningKeySelector((cert, policy) -> cert.getSigningKeys(validAt).stream()
                         .filter(key -> key.getVersion() == 6 && key.getAlgorithm() == current.signingTag()).toList())
                 .setCompressionNegotiator((configuration, policy) -> CompressionAlgorithmTags.UNCOMPRESSED)
-                .addSigningKey(localKey(true, current), SignatureParameters.Callback.Util.modifyHashedSubpackets(packets -> {
+                .addSigningKey(keys.localKey(true, current), SignatureParameters.Callback.Util.modifyHashedSubpackets(packets -> {
                     packets.addIntendedRecipientFingerprint(false, certificate.getPGPPublicKeyRing().getPublicKey());
                     return packets;
                 }));
@@ -291,7 +258,7 @@ public final class OpenPgp {
     }
 
     public String decrypt(String sender, byte[] ciphertext) throws Exception {
-        return decryptMessage(sender, ciphertext, MAX_TEXT_BYTES, OpenPgp::decodeText);
+        return decryptMessage(sender, ciphertext, MAX_TEXT_BYTES, ChatText::decode);
     }
 
     public byte[] decryptControl(String sender, byte[] ciphertext) throws Exception {
@@ -303,12 +270,11 @@ public final class OpenPgp {
 
     private <T> T decryptMessage(String sender, byte[] ciphertext, int limit, Plaintext<T> decode) throws Exception {
         Algorithm current = currentAlgorithm();
-        Path contact = contactPath(sender, current);
-        if (!Files.isRegularFile(contact, LinkOption.NOFOLLOW_LINKS)) return null;
-        var key = localKey(false, current);
+        if (!keys.hasContact(sender, current)) return null;
+        var key = keys.localKey(false, current);
         if (key == null || !hasHybridEnvelope(ciphertext, current.encryptionTag())) return null;
 
-        var certificate = readCertificate(contact, current);
+        var certificate = keys.readContact(sender, current);
         var now = clock.instant();
         var notBefore = now.minus(SIGNATURE_AGE);
         var notAfter = now.plus(CLOCK_SKEW);
@@ -384,49 +350,6 @@ public final class OpenPgp {
                 && data.getAeadAlgorithm() == DATA_ENCRYPTION.getAeadAlgorithm();
     }
 
-    private OpenPGPKey localKey(boolean create, Algorithm current) throws Exception {
-        if (local != null && localAlgorithm == current) return local;
-        Path secret = root.resolve(current.secretFileName());
-        if (Files.exists(secret, LinkOption.NOFOLLOW_LINKS)) {
-            SecureFiles.rejectLinks(secret);
-            var loaded = pgp.readKeyOrCertificate().parseKey(sensitive.readString(secret));
-            requireHybrid(loaded, current, keyValidityTime());
-            local = loaded;
-            localAlgorithm = current;
-            return loaded;
-        }
-        if (!create) return null;
-        OpenPGPKey generated = current.generateKey(pgp, owner, Date.from(clock.instant()));
-        sensitive.writeDurableString(secret, generated.toAsciiArmoredString());
-        local = generated;
-        localAlgorithm = current;
-        return generated;
-    }
-
-    private OpenPGPCertificate readCertificate(Path path, Algorithm current) throws Exception {
-        SecureFiles.rejectLinks(path);
-        try (var input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
-            byte[] bytes = input.readNBytes(MAX_CERTIFICATE_BYTES + 1);
-            if (bytes.length > MAX_CERTIFICATE_BYTES) throw new IOException("OpenPGP certificate is too large");
-            var certificate = pgp.readKeyOrCertificate().parseCertificate(bytes);
-            requireHybrid(certificate, current, keyValidityTime());
-            return certificate;
-        }
-    }
-
-    private Date keyValidityTime() {
-        return Date.from(clock.instant().plus(CLOCK_SKEW));
-    }
-
-    private static void requireHybrid(OpenPGPCertificate certificate, Algorithm current, Date now) throws IOException {
-        var primary = certificate.getPrimaryKey();
-        if (primary.getVersion() != 6 || primary.getAlgorithm() != current.signingTag()
-                || certificate.getSigningKeys(now).stream().noneMatch(key -> key.getVersion() == 6 && key.getAlgorithm() == current.signingTag())
-                || certificate.getEncryptionKeys(now).stream().noneMatch(key -> key.getVersion() == 6 && key.getAlgorithm() == current.encryptionTag())) {
-            throw new IOException("Expected a v6 RFC 9980 hybrid certificate (" + current + ")");
-        }
-    }
-
     private void loadReplayCache() throws IOException {
         if (!Files.isRegularFile(replayCache, LinkOption.NOFOLLOW_LINKS)) return;
         SecureFiles.rejectLinks(replayCache);
@@ -463,57 +386,4 @@ public final class OpenPgp {
         if (current == null) throw new IllegalArgumentException("Missing OpenPGP algorithm");
         return current;
     }
-
-    private Path contactsDir(Algorithm current) {
-        return current == Algorithm.DEFAULT ? contacts : contacts.resolve(current.name().toLowerCase(Locale.ROOT));
-    }
-
-    private Path contactPath(String player, Algorithm current) {
-        if (!player.matches("[A-Za-z0-9_]{1,16}")) throw new IllegalArgumentException("Expected a Minecraft player name");
-        return contactsDir(current).resolve(player.toLowerCase(Locale.ROOT) + ".asc");
-    }
-
-    private static String fingerprint(OpenPGPCertificate certificate) {
-        return HexFormat.of().withUpperCase().formatHex(certificate.getFingerprint());
-    }
-
-    static byte[] textBytes(String text) {
-        return textBytes(text, MAX_TEXT_BYTES);
-    }
-
-    static byte[] textBytes(String text, int maxBytes) {
-        if (!validText(text)) throw new IllegalArgumentException("Invalid chat text");
-        try {
-            ByteBuffer encoded = StandardCharsets.UTF_8.newEncoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .encode(CharBuffer.wrap(text));
-            if (encoded.remaining() > maxBytes) {
-                throw new IllegalArgumentException("Chat text exceeds maximum length (" + maxBytes + " bytes)");
-            }
-            byte[] bytes = new byte[encoded.remaining()];
-            encoded.get(bytes);
-            return bytes;
-        } catch (CharacterCodingException error) {
-            throw new IllegalArgumentException("Invalid chat text", error);
-        }
-    }
-
-    static String decodeText(byte[] bytes) throws IOException {
-        if (bytes.length == 0 || bytes.length > MAX_TEXT_BYTES) throw new IOException("Invalid chat text length");
-        String text = StandardCharsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(bytes)).toString();
-        if (!validText(text)) throw new IOException("Invalid chat text");
-        return text;
-    }
-
-    private static boolean validText(String text) {
-        return !text.isBlank() && text.codePoints().noneMatch(cp -> Character.isISOControl(cp)
-                || cp == '\u00A7'
-                || Character.getType(cp) == Character.FORMAT
-                || cp == 0x2028 || cp == 0x2029);
-    }
 }
-

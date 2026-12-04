@@ -260,10 +260,10 @@ class OpenPgpTest {
             assertThrows(IllegalArgumentException.class, () -> alice.encrypt("Bob", maxText + "a"));
         }
 
-        assertThrows(IllegalArgumentException.class, () -> OpenPgp.textBytes("color \u00A7ccode"));
-        assertThrows(IllegalArgumentException.class, () -> OpenPgp.textBytes("bidi \u202Eoverride"));
-        assertThrows(IllegalArgumentException.class, () -> OpenPgp.textBytes("isolate \u2066text"));
-        assertThrows(IllegalArgumentException.class, () -> OpenPgp.textBytes("lone \uD800surrogate"));
+        assertThrows(IllegalArgumentException.class, () -> ChatText.encode("color \u00A7ccode"));
+        assertThrows(IllegalArgumentException.class, () -> ChatText.encode("bidi \u202Eoverride"));
+        assertThrows(IllegalArgumentException.class, () -> ChatText.encode("isolate \u2066text"));
+        assertThrows(IllegalArgumentException.class, () -> ChatText.encode("lone \uD800surrogate"));
     }
 
     @Test
