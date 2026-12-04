@@ -1,4 +1,4 @@
-package dev.krypt04mcg.config;
+package dev.krypt04mcg;
 
 import me.shedaniel.autoconfig.AutoConfig;
 import org.junit.jupiter.api.Test;
@@ -30,7 +30,7 @@ final class ClothConfigModIdTest {
             }
             var modId = Pattern.compile("(?m)^modId\\s*=\\s*\"([^\"]+)\"").matcher(toml);
             assertTrue(modId.find(), "Cloth Config must declare a mod ID");
-            assertEquals(modId.group(1), OptionalClothConfig.CLOTH_CONFIG_MOD_ID,
+            assertEquals(modId.group(1), Krypt04McgMod.CLOTH_CONFIG_MOD_ID,
                     "Config loading, saving and screens must detect the published NeoForge mod ID");
         }
     }

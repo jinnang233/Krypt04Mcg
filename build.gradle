@@ -39,7 +39,8 @@ loom {
     }
 }
 
-sourceSets.client.java.srcDir('common/src/main/java')
+sourceSets.client.java.setSrcDirs(['fabric/src/client/java', 'common/src/main/java'])
+sourceSets.main.resources.srcDir('fabric/src/main/resources')
 
 def bouncyCastleArtifacts = ['bcprov', 'bcutil', 'bcpg', 'bcmls']
 

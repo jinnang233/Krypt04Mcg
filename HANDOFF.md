@@ -8,6 +8,10 @@ Version `1.0.0-alpha` removes custom KEM packets, handshake and session state, a
 
 `ChatTransport`, `FragmentService`, `FragmentReassembler` and `FragmentSendQueue` implement the bounded common transport. AES-GCM hides the header with a configurable key. The built-in key is public. `Krypt04McgApi` accepts opaque external Provider data. `OpenPgp` uses bcpg, local fingerprint pins, intended-recipient signatures, and the existing protected file store. `MlsChat` delegates group state to bcmls. It accepts operator-approved standard control files and carries PrivateMessage application bytes over chat. Rejoin with a fresh KeyPackage and Welcome after state loss. `ChatSendService` and the loader-specific entry points connect these pieces to the existing chat panel, commands and outgoing progress HUD. The signed update checker remains in place.
 
+## Client source layout
+
+Both loaders compile the Minecraft client code in `common/src/main/java`, including chat callbacks and lifecycle, command definitions, the HUD and chat screen, and optional Cloth Config integration. Loader-specific registrations and relay channel checks live in `fabric/src/client/java` and `neoforge/src/main/java`. The Fabric manifest moved to `fabric/src/main/resources`. Root `src/` still holds the core, shared resources and core tests. Build entry points remain `./gradlew build` and `./gradlew -p neoforge build`. The test workflow builds both clients. Local builds stopped at Fabric Loom resolution and the NeoForm Runtime download. Check the Tests workflow for the branch commit, then smoke-test chat, the HUD, and Cloth Config on each loader.
+
 ## Hybrid algorithms
 
 Both builds use Bouncy Castle 1.87. OpenPGP uses RFC 9980 v6 composite certificates, ML-KEM-768 + X25519, ML-DSA-65 + Ed25519, and AES-256-OCB for outgoing data. The previous alpha's classical local secret is left at its original path. Re-export the new certificate and repin contacts.

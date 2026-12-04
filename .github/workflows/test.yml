@@ -20,9 +20,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: '9.8.0'
-      - name: Run tests
+      - name: Build Fabric client
         shell: bash
-        run: gradle test --no-daemon
+        run: gradle build --no-daemon
       - name: Build NeoForge client
         shell: bash
         run: gradle -p neoforge build --no-daemon

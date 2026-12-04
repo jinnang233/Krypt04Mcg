@@ -14,7 +14,6 @@ public final class Krypt04McgKeyBindings {
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
             Identifier.fromNamespaceAndPath(Krypt04McgMod.MOD_ID, "krypt04mcg")
     );
-    private static KeyMapping openChatGui;
 
     /**
      * Prevents direct instantiation of this stateless utility.
@@ -25,11 +24,11 @@ public final class Krypt04McgKeyBindings {
     /**
      * Registers the supported callbacks and channels for the krypt04 mcg key bindings.
      *
-     * @param mod the mod supplied to this operation
+     * @param openChatScreen opens the encrypted chat screen
      * @param modBus the mod bus supplied to this operation
      */
-    public static void register(Krypt04McgMod mod, IEventBus modBus) {
-        openChatGui = new KeyMapping(
+    public static void register(Runnable openChatScreen, IEventBus modBus) {
+        KeyMapping openChatGui = new KeyMapping(
                 "key.krypt04mcg.open_chat_gui",
                 InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_K,
@@ -42,9 +41,8 @@ public final class Krypt04McgKeyBindings {
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> {
             while (openChatGui.consumeClick()) {
-                mod.openChatScreen();
+                openChatScreen.run();
             }
         });
     }
 }
-

@@ -11,7 +11,6 @@ public final class Krypt04McgKeyBindings {
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
             Identifier.fromNamespaceAndPath(Krypt04McgMod.MOD_ID, "krypt04mcg")
     );
-    private static KeyMapping openChatGui;
 
     /**
      * Prevents direct instantiation of this stateless utility.
@@ -22,20 +21,19 @@ public final class Krypt04McgKeyBindings {
     /**
      * Registers the supported callbacks and channels for the krypt04 mcg key bindings.
      *
-     * @param mod the mod supplied to this operation
+     * @param openChatScreen opens the encrypted chat screen
      */
-    public static void register(Krypt04McgMod mod) {
-        openChatGui = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+    public static void register(Runnable openChatScreen) {
+        KeyMapping openChatGui = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.krypt04mcg.open_chat_gui",
                 InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_K,
                 CATEGORY
         ));
 
-
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openChatGui.consumeClick()) {
-                mod.openChatScreen();
+                openChatScreen.run();
             }
         });
     }

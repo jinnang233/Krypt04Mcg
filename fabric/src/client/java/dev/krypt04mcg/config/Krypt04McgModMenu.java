@@ -2,15 +2,11 @@ package dev.krypt04mcg.config;
 
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
+import dev.krypt04mcg.Krypt04McgMod;
 
 public final class Krypt04McgModMenu implements ModMenuApi {
-    /**
-     * Returns the mod config screen factory exposed by the krypt04 mcg mod menu.
-     *
-     * @return the result described above
-     */
     @Override
     public ConfigScreenFactory<?> getModConfigScreenFactory() {
-        return OptionalClothConfigScreens.configScreenFactory();
+        return OptionalClothConfig.configScreenFactory(Krypt04McgMod.hasClothConfig())::apply;
     }
 }
