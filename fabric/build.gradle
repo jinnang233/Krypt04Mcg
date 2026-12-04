@@ -39,8 +39,16 @@ loom {
     }
 }
 
-sourceSets.client.java.setSrcDirs(['fabric/src/client/java', 'common/src/main/java'])
-sourceSets.main.resources.srcDir('fabric/src/main/resources')
+sourceSets.main.java.srcDir('../src/main/java')
+sourceSets.main.resources.srcDir('../src/main/resources')
+sourceSets.client.java.srcDir('../common/src/main/java')
+sourceSets.test.java.srcDir('../src/test/java')
+sourceSets.test.resources.srcDir('../src/test/resources')
+
+tasks.named('wrapper') {
+    scriptFile = file('../gradlew')
+    jarFile = file('../gradle/wrapper/gradle-wrapper.jar')
+}
 
 def bouncyCastleArtifacts = ['bcprov', 'bcutil', 'bcpg', 'bcmls']
 

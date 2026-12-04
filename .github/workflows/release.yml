@@ -35,8 +35,8 @@ jobs:
         with:
           gradle-version: "9.8.0"
 
-      - name: Build
-        run: gradle build --no-daemon
+      - name: Build Fabric client
+        run: gradle -p fabric build --no-daemon
 
       - name: Build NeoForge client
         run: gradle -p neoforge build --no-daemon
@@ -45,7 +45,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p release-artifacts
-          find build/libs -maxdepth 1 -type f -name "*.jar" \
+          find fabric/build/libs -maxdepth 1 -type f -name "*.jar" \
             ! -name "*-dev.jar" \
             -exec cp {} release-artifacts/ \;
           find neoforge/build/libs -maxdepth 1 -type f -name "*.jar" \
@@ -60,40 +60,40 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
 
-          BOUNCY_CASTLE_VERSION="$(sed -n 's/^bouncycastle_version=//p' gradle.properties)"
-          FABRIC_API_VERSION="$(sed -n 's/^fabric_api_version=//p' gradle.properties)"
-          FABRIC_LOADER_VERSION="$(sed -n 's/^loader_version=//p' gradle.properties)"
-          FABRIC_LOOM_VERSION="$(sed -n 's/^loom_version=//p' gradle.properties)"
-          CLOTH_CONFIG_VERSION="$(sed -n 's/^cloth_config_version=//p' gradle.properties)"
-          MODMENU_VERSION="$(sed -n 's/^modmenu_version=//p' gradle.properties)"
+          BOUNCY_CASTLE_VERSION="$(sed -n 's/^bouncycastle_version=//p' fabric/gradle.properties)"
+          FABRIC_API_VERSION="$(sed -n 's/^fabric_api_version=//p' fabric/gradle.properties)"
+          FABRIC_LOADER_VERSION="$(sed -n 's/^loader_version=//p' fabric/gradle.properties)"
+          FABRIC_LOOM_VERSION="$(sed -n 's/^loom_version=//p' fabric/gradle.properties)"
+          CLOTH_CONFIG_VERSION="$(sed -n 's/^cloth_config_version=//p' fabric/gradle.properties)"
+          MODMENU_VERSION="$(sed -n 's/^modmenu_version=//p' fabric/gradle.properties)"
           NEOFORGE_VERSION="$(sed -n 's/^neo_version=//p' neoforge/gradle.properties)"
 
           if [ -z "$BOUNCY_CASTLE_VERSION" ]; then
-            echo "Could not determine Bouncy Castle version from gradle.properties"
+            echo "Could not determine Bouncy Castle version from fabric/gradle.properties"
             exit 1
           fi
           if [ -z "$FABRIC_API_VERSION" ]; then
-            echo "Could not determine Fabric API version from gradle.properties"
+            echo "Could not determine Fabric API version from fabric/gradle.properties"
             exit 1
           fi
           if [ -z "$FABRIC_LOADER_VERSION" ]; then
-            echo "Could not determine Fabric Loader version from gradle.properties"
+            echo "Could not determine Fabric Loader version from fabric/gradle.properties"
             exit 1
           fi
           if [ -z "$FABRIC_LOOM_VERSION" ]; then
-            echo "Could not determine Fabric Loom version from gradle.properties"
+            echo "Could not determine Fabric Loom version from fabric/gradle.properties"
             exit 1
           fi
           if [ -z "$CLOTH_CONFIG_VERSION" ]; then
-            echo "Could not determine Cloth Config version from gradle.properties"
+            echo "Could not determine Cloth Config version from fabric/gradle.properties"
             exit 1
           fi
           if [ -z "$MODMENU_VERSION" ]; then
-            echo "Could not determine Mod Menu version from gradle.properties"
+            echo "Could not determine Mod Menu version from fabric/gradle.properties"
             exit 1
           fi
           if [ -z "$NEOFORGE_VERSION" ]; then
-            echo "Could not determine NeoForge version from gradle.properties"
+            echo "Could not determine NeoForge version from neoforge/gradle.properties"
             exit 1
           fi
           mkdir -p legal/META-INF
@@ -214,9 +214,9 @@ jobs:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || steps.snapshot.outputs.tag }}
           RELEASE_NAME: ${{ github.ref_type == 'tag' && github.ref_name || steps.snapshot.outputs.name }}
         run: |
-          MOD_VERSION_FABRIC="$(sed -n 's/^mod_version=//p' gradle.properties)"
+          MOD_VERSION_FABRIC="$(sed -n 's/^mod_version=//p' fabric/gradle.properties)"
           MOD_VERSION_NEOFORGE="$(sed -n 's/^mod_version=//p' neoforge/gradle.properties)"
-          MOD_RELEASE_TYPE_FABRIC="$(sed -n 's/^release_type=//p' gradle.properties)"
+          MOD_RELEASE_TYPE_FABRIC="$(sed -n 's/^release_type=//p' fabric/gradle.properties)"
           MOD_RELEASE_TYPE_NEOFORGE="$(sed -n 's/^release_type=//p' neoforge/gradle.properties)"
           MOD_FABRIC_URL="https://github.com/${REPO}/releases/download/${TAG}/krypt04mcg-${MOD_VERSION_FABRIC}.jar"
           MOD_NEOFORGE_URL="https://github.com/${REPO}/releases/download/${TAG}/krypt04mcg-neoforge-${MOD_VERSION_NEOFORGE}.jar"
@@ -256,10 +256,10 @@ jobs:
           set -euo pipefail
 
           PREVIOUS_TAG="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)"
-          MINECRAFT_VERSION="$(sed -n 's/^minecraft_version=//p' gradle.properties)"
-          MOD_VERSION_FABRIC="$(sed -n 's/^mod_version=//p' gradle.properties)"
+          MINECRAFT_VERSION="$(sed -n 's/^minecraft_version=//p' fabric/gradle.properties)"
+          MOD_VERSION_FABRIC="$(sed -n 's/^mod_version=//p' fabric/gradle.properties)"
           MOD_VERSION_NEOFORGE="$(sed -n 's/^mod_version=//p' neoforge/gradle.properties)"
-          MOD_RELEASE_TYPE_FABRIC="$(sed -n 's/^release_type=//p' gradle.properties)"
+          MOD_RELEASE_TYPE_FABRIC="$(sed -n 's/^release_type=//p' fabric/gradle.properties)"
           MOD_RELEASE_TYPE_NEOFORGE="$(sed -n 's/^release_type=//p' neoforge/gradle.properties)"
 
           FABRIC_JAR="krypt04mcg-${MOD_VERSION_FABRIC}.jar"

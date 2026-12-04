@@ -80,10 +80,10 @@ Install the v2 JAR on both clients. 0.x clients and the reverse-forward extensio
 Use JDK 25 and Gradle 9.8.0. The first build needs the Minecraft, Fabric, NeoForge, Cloth Config and Mod Menu dependency repositories.
 
 ```sh
-./gradlew build
+./gradlew -p fabric build
 ./gradlew -p neoforge build
 ```
 
-Client code shared by the two loaders lives in `common/src/main/java`. Loader-specific code and metadata live in `fabric/` and `neoforge/`. The root `src/` holds the protocol and transport core, shared resources and core tests.
+Client code shared by the two loaders lives in `common/src/main/java`. Loader-specific code and metadata live in `fabric/` and `neoforge/`. The root `src/` holds the protocol and transport core, shared resources and core tests. The Gradle wrapper in the repository root builds either loader. Fabric JARs are written to `fabric/build/libs/` and NeoForge JARs to `neoforge/build/libs/`.
 
 For manual validation, run the Fabric and NeoForge clients in separate game directories, join a Minecraft 26.3 server, exchange test certificates and send in both directions. Repeat with matched and mismatched custom obfuscation keys, and with three MLS members across a removal. Verify that normal chat remains visible and a removed member cannot read messages sent in the new epoch.

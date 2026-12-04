@@ -22,7 +22,7 @@ jobs:
           gradle-version: '9.8.0'
       - name: Build Fabric client
         shell: bash
-        run: gradle build --no-daemon
+        run: gradle -p fabric build --no-daemon
       - name: Build NeoForge client
         shell: bash
         run: gradle -p neoforge build --no-daemon
