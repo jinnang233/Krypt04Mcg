@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
@@ -26,6 +27,8 @@ import java.util.regex.Pattern;
 
 /** Minecraft carries only opaque Provider messages. The public default key authenticates no peer. */
 public final class ChatTransport {
+    static final int MLS_PROVIDER = 2;
+    private static final int MLS_CONTROL = 3;
     private static final Pattern DISPLAY_CHAT = Pattern.compile("(?:<([A-Za-z0-9_]{1,16})> |([A-Za-z0-9_]{1,16}): )(.+)");
     private static final int MAGIC = 0x4b303402;
     private static final int HEADER = Integer.BYTES + 1;
@@ -34,9 +37,9 @@ public final class ChatTransport {
     private static final int MAX_RECENT_LINES = 2 * ChatTransferLimits.MAX_FRAGMENTS;
     private static final long ECHO_TIMEOUT = Duration.ofMinutes(2).toNanos();
     public static final int MAX_MESSAGE_BYTES = ChatTransferLimits.MAX_PACKET_BYTES - HEADER - NONCE - TAG;
+    public static final int MAX_RELAY_MESSAGE_BYTES = ChatTransferLimits.MAX_RELAY_PACKET_BYTES - HEADER - NONCE - TAG;
     private final SecureRandom random = new SecureRandom();
     private final FragmentService fragments = new FragmentService();
-    public static final int MAX_RELAY_MESSAGE_BYTES = ChatTransferLimits.MAX_RELAY_PACKET_BYTES - HEADER - NONCE - TAG;
     private final FragmentService relayFragments = new FragmentService(
             ChatTransferLimits.MAX_RELAY_LINE_LENGTH, ChatTransferLimits.MAX_RELAY_PACKET_BYTES);
     private final FragmentReassembler incoming;
@@ -53,6 +56,8 @@ public final class ChatTransport {
     private BiConsumer<String, String> relaySender;
     private BiConsumer<String, String> largeRelaySender;
     private Krypt04McgApi.Provider controlReceiver;
+
+    private enum Route { CHAT, RELAY, LARGE_RELAY }
 
     public ChatTransport(Supplier<?> connection, Consumer<String> chat, byte[] key,
                          Krypt04McgApi.Provider openPgp, Krypt04McgApi.Provider mls) {
@@ -103,13 +108,13 @@ public final class ChatTransport {
         if (!largeRelayAvailable()) throw new IllegalStateException("MLS invitations require the Minecraft relay");
         // Keep the first contact within the version-2 codec limit. Larger version-3 packets
         // are sent only after the invitee demonstrates support by accepting.
-        send(3, message, line -> sendRelay(target, line), false);
+        send(MLS_CONTROL, message, line -> sendRelay(target, line), false);
     }
 
     void sendControls(Map<String, byte[]> messages) throws GeneralSecurityException {
         var submissions = new ArrayList<Runnable>();
         for (var message : messages.entrySet()) {
-            var lines = relayFragments.fragment(seal(3, message.getValue(), MAX_RELAY_MESSAGE_BYTES));
+            var lines = relayFragments.fragment(seal(MLS_CONTROL, message.getValue(), MAX_RELAY_MESSAGE_BYTES));
             queueRelayLines(submissions, message.getKey(), lines);
         }
         outgoing.enqueue(submissions, false);
@@ -117,7 +122,7 @@ public final class ChatTransport {
 
     void sendGroupRelay(List<String> recipients, byte[] message) throws GeneralSecurityException {
         if (recipients.isEmpty()) return;
-        var lines = relayFragments.fragment(seal(2, message, MAX_MESSAGE_BYTES));
+        var lines = relayFragments.fragment(seal(MLS_PROVIDER, message, MAX_MESSAGE_BYTES));
         var submissions = new ArrayList<Runnable>();
         for (String recipient : recipients) {
             queueRelayLines(submissions, recipient, lines);
@@ -136,16 +141,18 @@ public final class ChatTransport {
     }
 
     public void receiveRelayFragment(String sender, String line) {
-        if (!validSender(sender)) return;
-        var fragment = fragments.parse(line);
-        if (fragment != null) accept(sender, fragment, incoming, true);
+        receiveRelayFragment(sender, line, Route.RELAY);
     }
 
     public void receiveLargeRelayFragment(String sender, String line) {
+        receiveRelayFragment(sender, line, Route.LARGE_RELAY);
+    }
+
+    private void receiveRelayFragment(String sender, String line, Route route) {
         if (!validSender(sender)) return;
-        var fragment = relayFragments.parse(line);
-        if (fragment == null) return;
-        accept(sender, fragment, incomingRelay, true);
+        var parser = route == Route.LARGE_RELAY ? relayFragments : fragments;
+        var fragment = parser.parse(line);
+        if (fragment != null) accept(sender, fragment, route);
     }
 
     void sendDirect(int provider, String recipient, byte[] message) throws GeneralSecurityException {
@@ -221,13 +228,14 @@ public final class ChatTransport {
             updateEchoCache();
             return recentSends.containsKey(fragment);
         }
-        accept(sender, fragment, incoming, false);
+        accept(sender, fragment, Route.CHAT);
         // Chat events decide visibility per line, before a multipart envelope can be verified.
         return true;
     }
 
-    private void accept(String sender, Fragment fragment, FragmentReassembler reassembler, boolean relay) {
-        byte[] packet = reassembler.accept(sender.toLowerCase(java.util.Locale.ROOT), fragment);
+    private void accept(String sender, Fragment fragment, Route route) {
+        var reassembler = route == Route.LARGE_RELAY ? incomingRelay : incoming;
+        byte[] packet = reassembler.accept(sender.toLowerCase(Locale.ROOT), fragment);
         if (packet == null || packet.length <= NONCE + TAG + HEADER) return;
         ByteBuffer plain;
         try {
@@ -238,14 +246,21 @@ public final class ChatTransport {
             return;
         }
         if (plain.getInt() != MAGIC) return;
-        int id = Byte.toUnsignedInt(plain.get());
+        int provider = Byte.toUnsignedInt(plain.get());
+        if (provider == MLS_CONTROL) {
+            if (route == Route.CHAT || controlReceiver == null) return;
+        } else if (route == Route.LARGE_RELAY
+                && (provider != MLS_PROVIDER || plain.remaining() > MAX_MESSAGE_BYTES)) {
+            // The larger relay limit is for MLS control traffic only.
+            return;
+        }
         byte[] protocol = new byte[plain.remaining()];
         plain.get(protocol);
         try {
-            if (id == 3 && relay && controlReceiver != null) {
+            if (provider == MLS_CONTROL) {
                 controlReceiver.receive(sender, protocol);
-            } else if (reassembler == incoming || (id == 2 && protocol.length <= MAX_MESSAGE_BYTES)) {
-                api.receive(id, sender, protocol);
+            } else {
+                api.receive(provider, sender, protocol);
             }
         } catch (Exception rejected) {
             // Public-key traffic commonly belongs to other players. Never log arbitrary input.

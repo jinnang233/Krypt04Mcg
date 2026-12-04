@@ -12,6 +12,12 @@ Version `1.0.0-alpha` removes custom KEM packets, handshake and session state, a
 
 Both loaders compile the Minecraft client code in `common/src/main/java`, including chat callbacks and lifecycle, command definitions, the HUD and chat screen, and optional Cloth Config integration. Loader-specific registrations and relay channel checks live in `fabric/src/client/java` and `neoforge/src/main/java`. The Fabric manifest moved to `fabric/src/main/resources`. Root `src/` still holds the core, shared resources and core tests. Build each loader from the repository root with `./gradlew -p fabric build` or `./gradlew -p neoforge build`. The Fabric Gradle configuration and daemon JVM criteria live in `fabric/`. Release CI reads Fabric versions from `fabric/gradle.properties` and collects its JARs from `fabric/build/libs/`. Both loaders use the shared wrapper in the repository root. Wrapper regeneration produced the same four tracked files in an isolated Gradle project. Release artifact collection, license embedding and metadata generation passed with fixture JARs. The test workflow builds both clients. Local builds stopped at Fabric Loom resolution and the NeoForm Runtime download. Check the Tests workflow for the branch commit, then smoke-test chat, the HUD, and Cloth Config on each loader.
 
+## Readability cleanup
+
+The shared chat screen reuses the input and history layout coordinates. Wrapped history lines keep the color of their message direction. The client message class drops an unused translation wrapper and the conversation store keeps comments about persistence and failure handling. All 53 core tests and an isolated wrap check passed. The Tests workflow for `f90b8bb` covers both loader builds. Check history rendering and scrolling in the game client.
+
+`ChatTransport` now names the chat, relay and large relay receive paths. The receive limit and Provider eligibility stay tied to the path. All 53 core tests passed, including the updated check that direct messages go through the normal relay and are rejected on the large relay path.
+
 ## Hybrid algorithms
 
 Both builds use Bouncy Castle 1.87. OpenPGP uses RFC 9980 v6 composite certificates, ML-KEM-768 + X25519, ML-DSA-65 + Ed25519, and AES-256-OCB for outgoing data. The previous alpha's classical local secret is left at its original path. Re-export the new certificate and repin contacts.

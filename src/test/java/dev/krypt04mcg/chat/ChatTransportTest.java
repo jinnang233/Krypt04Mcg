@@ -121,7 +121,9 @@ class ChatTransportTest {
         sender.tick();
         assertTrue(chatLines.isEmpty());
         assertTrue(relayed.size() > 1);
-        relayed.forEach(line -> receiver.receive("Alice", line));
+        relayed.forEach(line -> receiver.receiveLargeRelayFragment("Alice", line));
+        assertTrue(delivered.isEmpty(), "The large relay route only accepts MLS traffic");
+        relayed.forEach(line -> receiver.receiveRelayFragment("Alice", line));
         assertArrayEquals(message, delivered.getFirst());
 
         available.set(false);

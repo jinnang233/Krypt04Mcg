@@ -155,7 +155,7 @@ final class MlsInvites {
             transport.sendGroupRelay(mls.relayRecipients(), mls.encrypt(text));
             return;
         }
-        transport.api().send(2, mls.encrypt(text));
+        transport.api().send(ChatTransport.MLS_PROVIDER, mls.encrypt(text));
     }
 
     boolean managed() {
