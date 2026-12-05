@@ -92,7 +92,9 @@ final class UpdateCheckerTest {
     @Test
     void suppressesPrereleaseTypesFromUpdatePrompt() throws Exception {
         KeyPair pair = generateKeyPair();
-        for (String releaseType : new String[]{"joke", "snapshot", "alpha", "beta", "ALPHA", " Beta "}) {
+        for (String releaseType : new String[]{
+                "joke", "snapshot", "alpha", "beta", "gamma", "rc", "candidate", "nightly", "canary", "testing",
+                "ALPHA", " Beta ", " RC "}) {
             byte[] metadata = metadataWithReleaseType(releaseType).getBytes(StandardCharsets.UTF_8);
             assertTrue(UpdateChecker.evaluate(metadata, sign(pair, metadata), pair.getPublic(),
                     "1.2.2", UpdateChecker.Loader.FABRIC).isEmpty(), releaseType);

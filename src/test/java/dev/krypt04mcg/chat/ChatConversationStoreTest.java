@@ -34,9 +34,9 @@ final class ChatConversationStoreTest {
 
         assertEquals("hello alice", second.messagesFor("alice").getFirst().message());
         assertEquals("hello back", second.messagesFor("bob").getFirst().message());
-        assertEquals("hello team", second.messagesForGroup("team").getFirst().message());
+        assertTrue(second.messagesForGroup("team").isEmpty());
         assertEquals(0, second.peers().stream().filter("team"::equalsIgnoreCase).count());
-        assertEquals(1, second.groups().stream().filter("team"::equalsIgnoreCase).count());
+        assertTrue(second.groups().isEmpty());
     }
 
     /**

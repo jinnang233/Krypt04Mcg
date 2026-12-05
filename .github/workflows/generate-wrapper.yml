@@ -23,7 +23,7 @@ jobs:
           gradle-version: '9.8.0'
 
       - name: Generate Gradle Wrapper
-        run: gradle wrapper --gradle-version 9.8.0 --distribution-type bin --gradle-distribution-sha256-sum bafd5ce9cfaea0fbccfdc8439a1ac42fbd4cd9c89dc9a988228d8a2639a58e6c
+        run: gradle -p fabric wrapper --gradle-version 9.8.0 --distribution-type bin --gradle-distribution-sha256-sum bafd5ce9cfaea0fbccfdc8439a1ac42fbd4cd9c89dc9a988228d8a2639a58e6c
 
       - name: Commit wrapper files
         run: |

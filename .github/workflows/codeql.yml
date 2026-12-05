@@ -102,7 +102,7 @@ jobs:
       if: matrix.platform == 'fabric'
       shell: bash
       run: |
-        gradle classes clientClasses testClasses --no-daemon --no-build-cache --rerun-tasks
+        gradle -p fabric classes clientClasses testClasses --no-daemon --no-build-cache --rerun-tasks
 
     - name: Compile NeoForge for CodeQL
       if: matrix.platform == 'neoforge'

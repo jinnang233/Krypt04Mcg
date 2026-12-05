@@ -1,0 +1,81 @@
+# v2 handoff
+
+Work is on branch `v2`. Commit completed changes and push them to `origin/v2` as requested. Other repositories are outside this change.
+
+## Scope and decisions
+
+Version `1.0.0-alpha` removes custom KEM packets, handshake and session state, algorithm presets, and the v0.x group, relay, file transfer and socket paths. Use standard protocol bytes, vanilla Minecraft chat and a small Provider callback. Do not add legacy compatibility, automatic MLS group coordination or a custom MLS state format.
+
+`ChatTransport`, `FragmentService`, `FragmentReassembler` and `FragmentSendQueue` implement the bounded common transport. AES-GCM hides the header with a configurable key. The built-in key is public. `Krypt04McgApi` accepts opaque external Provider data. `OpenPgp` uses bcpg, local fingerprint pins, intended-recipient signatures, and the existing protected file store. `MlsChat` delegates group state to bcmls. It accepts operator-approved standard control files and carries PrivateMessage application bytes over chat. Rejoin with a fresh KeyPackage and Welcome after state loss. `ChatSendService` and the loader-specific entry points connect these pieces to the existing chat panel, commands and outgoing progress HUD. The signed update checker remains in place.
+
+## Client source layout
+
+Both loaders compile the Minecraft client code in `common/src/main/java`, including chat callbacks and lifecycle, command definitions, the HUD and chat screen, and optional Cloth Config integration. Loader-specific registrations and relay channel checks live in `fabric/src/client/java` and `neoforge/src/main/java`. The Fabric manifest moved to `fabric/src/main/resources`. Root `src/` still holds the core, shared resources and core tests. Build each loader from the repository root with `./gradlew -p fabric build` or `./gradlew -p neoforge build`. The Fabric Gradle configuration and daemon JVM criteria live in `fabric/`. Release CI reads Fabric versions from `fabric/gradle.properties` and collects its JARs from `fabric/build/libs/`. Both loaders use the shared wrapper in the repository root. Wrapper regeneration produced the same four tracked files in an isolated Gradle project. Release artifact collection, license embedding and metadata generation passed with fixture JARs. The test workflow builds both clients. Local builds stopped at Fabric Loom resolution and the NeoForm Runtime download. Check the Tests workflow for the branch commit, then smoke-test chat, the HUD, and Cloth Config on each loader.
+
+## Reproducible JARs
+
+Gradle generates UTF-8/LF third-party notices for both loaders before packaging. Release CI copies the Gradle JARs and checks their embedded notices against the standalone notice. Tests and release CI use the wrapper and pin Temurin 25.0.5+8. The Linux Tests job compares release JARs from the original checkout and a clean archived checkout. Check that job for full loader results. Local dependency resolution for Fabric and NeoForge still requires access to their Maven repositories. Transitive dependency lockfiles and verification metadata are pending.
+
+## Readability cleanup
+
+The shared chat screen reuses the input and history layout coordinates. Wrapped history lines keep the color of their message direction. The client message class drops an unused translation wrapper and the conversation store keeps comments about persistence and failure handling. All 53 core tests and an isolated wrap check passed. The Tests workflow for `f90b8bb` passed the Fabric and NeoForge builds on Ubuntu and Windows. Check history rendering and scrolling in the game client.
+
+`ChatTransport` now names the chat, relay and large relay receive paths. The receive limit and Provider eligibility stay tied to the path. All 53 core tests passed, including the updated check that direct messages go through the normal relay and are rejected on the large relay path.
+
+`OpenPgpKeys` owns local keys and pinned certificates. `ChatText` holds the same UTF-8 and character rules for OpenPGP and MLS. `OpenPgp` still handles encryption, signature checks and replay. All 53 core tests passed after the extraction.
+
+Cloth Config validates the two protocol selections and decodes the transport key before copying settings into the live config. The save callback passes the decoded key to the chat service. The core suite now passes 54 tests, including a reload check that keeps the group and its history on a transport-key change and clears them when the MLS suite changes. Check the branch's Tests workflow for the combined changes. Verify wrapping and saving settings in a live client.
+
+## Relay certificate sharing
+
+Fabric and NeoForge register `PublicKeyPayload` on `krypt04mcg:public_key` using the relay's existing version-1 outer codec. `KeyShares` reuses v2 fragment framing with a separate certificate reassembler. The explicit share command sends the public certificate to one player. The accept command requires the full fingerprint and an explicit `replace` suffix for an existing pin. Offers expire after two minutes and are cleared on disconnect or config save. Certificate policy still requires matching OpenPGP profiles. The server plugin source is unchanged.
+
+The core suite passes 56 tests, including an in-memory relay flow with real OpenPGP certificates, wrong fingerprint rejection, explicit replacement, expiry and clearing pending offers. Use the Tests workflow for loader builds. On a live relay server, test between Fabric and NeoForge clients in both directions and confirm that copying the fingerprint and suggesting the accept command work in chat.
+
+## Hybrid algorithms
+
+Both builds use Bouncy Castle 1.87. OpenPGP uses RFC 9980 v6 composite certificates, ML-KEM-768 + X25519, ML-DSA-65 + Ed25519, and AES-256-OCB for outgoing data. The previous alpha's classical local secret is left at its original path. Re-export the new certificate and repin contacts.
+
+MLS uses bcmls's draft private-use suite `0xF009` (X-Wing, ChaCha20-Poly1305, HKDF-SHA-384 and ML-DSA-44). The leaf advertises that suite using the bcmls codec. Recreate groups and enrollment files from the previous alpha. The crypto review tightened OpenPGP input to v6 hybrid recipient packets and AES-256-OCB. MLS uses 48-byte commit leaf secrets, locally issued seven-day KeyPackages, and checks the group ID before handing private messages to bcmls. Shared verification covers 37 JUnit tests, including BC lightweight/JCA backend exchange, rejection of mixed recipients and AES-128, classical Welcome rejection, isolation between groups at the same epoch, and MLS add/remove/rejoin and eight-member enrollment. Independent cross-implementation hybrid testing and actual Minecraft transport remain pending.
+
+## Fabric library packaging
+
+Fabric embeds the four BC artifacts byte-for-byte as resources and adds the extracted JARs to the class path at prelaunch. This restores the loading path introduced by `50de357` and keeps those signed JARs outside Loom Jar-in-Jar processing. Gradle unit tests use the ordinary test class path. NeoForge continues to use its own JarJar mechanism.
+
+## Chat experience repair
+
+The first repair batch restores receive HUD progress using the existing reassembler and tracker, adds a separate receive toggle, and reuses the MLS export callback for copyable OpenPGP fingerprints. “Reassembled” describes transport completion before provider authentication. Shared Java tests pass (44), including duplicate fragments, sender isolation and receive expiry. Fabric still stops at Loom 1.19.2 resolution and NeoForge receives HTTP 403 for NeoForm Runtime 2.0.31. Verify both HUDs and clipboard behavior in real clients before marking the batch accepted.
+
+The second chat batch records the last 160 submitted chat fragments per connection for two minutes. Local echoes must match a submitted fragment. The subsequent receive fix hides every incoming line that passes strict fragment parsing. This restores complete ciphertext suppression, with the tradeoff that an ordinary line deliberately matching the full wire format can be hidden. Provider authentication still happens after reassembly. ChatSendService now emits translated queued, import, MLS status and failure notices. The language CI script and argument checks pass for all 24 locales. Loader builds hit the same dependency blockers. In-game chat display remains unverified.
+
+## Custom Payload repair
+
+Direct OpenPGP chat now selects the existing unicast `krypt04mcg:chat_fragment` channel when the connection advertises it. Both loader adapters share `common/src/main/java/dev/krypt04mcg/protocol/ChatFragmentPayload.java`. The peer + fragment + VarInt version layout matches the existing relay source. Version 2 carries v2 fragments and is checked by the receivers. The plugin repository was not edited. One route is chosen per batch, with vanilla chat selected only when the channel is absent at enqueue. Custom Payload can submit a whole bounded batch in one client tick once it reaches the front of the FIFO. Only ordinary chat consumes the 1.05-second cooldown. Queue size, wire limits, deadlines and server relay quotas still apply. MLS and external Provider traffic keep the ordinary chat route.
+
+All 45 shared tests passed, including route selection, reassembly and loss of relay mid-batch. Both loader builds still stop on dependency resolution before compiling these adapters. Actual Vanilla fallback, relay negotiation, and cross-loader delivery are pending. Validate each with two clients and a third non-recipient on the relay server. Start in-game MLS enrollment only after validating the transport. Any future relay plugin changes belong on that repository's own `v2` branch.
+
+## In-game MLS enrollment
+
+The remote `checkpoint/pre-mls-invite` tag contains the same tree as `63ab3ba` and uses a dedicated snapshot commit marked `[skip ci]`. The Actions run query for the tagged commit returned no runs.
+
+The operator creates a group and invites a mutually pinned OpenPGP contact. The invitee explicitly accepts. `MlsInvites` uses one pending invitation per direction, five-minute IDs and OpenPGP recipient binding to exchange standard KeyPackage, Welcome and Commit bytes. Only the operator accepted at join can deliver automatic Commits. The old file workflow remains available for manually managed groups. Ordinary public chat cannot carry enrollment. First contact fits legacy version-2 relay fragments. Later control messages use larger bounded version-3 fragments on the same relay channel. The existing plugin source accepts the format and was not edited.
+
+47 shared tests pass, including a three-client simulated relay test with real OpenPGP and MLS, unpinned inviter rejection, explicit acceptance, unauthorized member Commit rejection and removal. Language CI passes for all 24 locales. Fabric Loom 1.19.2 remains unresolved. NeoForge's NeoForm Runtime download still returns HTTP 403. The loader events, clickable invitation, live relay and real cross-loader game are unverified. On a working build environment, start with two clients, then add a third and remove a member. Simulate a missed Commit before planning recovery. Relay submission has no delivery receipt. Restart and disconnect still clear the MLS state. Authenticated display names and durable state remain separate work.
+
+## MLS application messages over Custom Payload
+
+The game-invitation flow now places a Minecraft routing name in each MLS Basic Credential. The operator verifies the invitee's credential against the pinned OpenPGP sender before admission. The sender encrypts each group message once with MLS and queues the same ciphertext for each other member on the existing relay. A removal updates the routing list with the MLS tree. Manual file groups and connections without relay use ordinary chat. All game-invitation participants need this version and a freshly enrolled group. No relay plugin change was needed. Routing names in managed groups can be displayed after identifying the verified sender leaf.
+
+The shared simulated relay test covers operator and member sends, removal from the send list and ordinary-chat fallback. The loader builds still stop at Fabric Loom and NeoForm Runtime resolution, so in-game verification remains pending.
+
+## MLS sender attribution
+
+`MlsChat.decryptMessage` releases the body and sender only after the stock bcmls 1.87 `Group.unprotect` succeeds. The library omits the leaf from its result. The mod uses its public SenderData key derivation, AEAD and codec on the same PrivateMessage to read the leaf without a second ratchet step. There is no patched dependency or upstream submission. Game-invitation groups use the admitted leaf's player name. Manual groups display a leaf number. Chat feedback and transient group history share the same verified label.
+
+The shared test suite covers a relay name that differs from the MLS author, an authenticated-data name claim, replay rejection, reused leaf indices across epochs and manual-group index display. Live game rendering remains to be checked.
+
+## Pending
+
+Both Gradle builds were attempted. Fabric stops before compilation while resolving Fabric Loom 1.19.2. NeoForge stops at `createMinecraftArtifacts` resolving `neoform-runtime:2.0.31`. The cloud proxy returned HTTP 403 for the relevant dependency hosts. Loader compilation, dependency embedding, the NeoForge-specific Cloth Config test, Windows storage and real cross-loader Minecraft traffic are unverified. The environment onboarding draft already includes the necessary additional domains. No production-readiness or audit claim is made.
+
+Start by checking `git status` and the current source. Once the network settings are applied, run `./gradlew -p fabric build` and `./gradlew -p neoforge build` with JDK 25, inspect the JAR contents and run the two-client procedure in README. Then review the security boundaries in `docs/architecture.md`. The shared tests here were run directly with `javac` and JUnit ConsoleLauncher against Maven Central copies of BC 1.87, Gson, JNA/JNA Platform and SLF4J, without substituting Minecraft dependencies.

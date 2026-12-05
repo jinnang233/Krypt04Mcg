@@ -1,12 +1,31 @@
 # Changelog
 
+## 1.0.0-alpha
+
+- Share OpenPGP public certificates with a player over the existing relay channel. Verify the full fingerprint before accepting a certificate and explicitly confirm replacements.
+
+- Add in-game MLS invitations and automatic membership updates over the optional chat relay, authenticated through mutually pinned OpenPGP contacts.
+
+- Allow selecting OpenPGP and MLS algorithms via configuration while restricting every choice to post-quantum or post-quantum hybrid KEM and signature algorithms, and attach NeoForge modding dependencies to the test source set.
+- Require RFC 9980 hybrid OpenPGP keys and signatures. The change to Bouncy Castle 1.87 requires regenerating and repinning direct-chat certificates from earlier alpha builds.
+- Use the bcmls draft hybrid X-Wing suite `0xF009` with ML-DSA-44 signatures. Previous groups require new enrollment files.
+- Enforce the hybrid OpenPGP profile for every recipient packet and the data cipher on receipt. Generate MLS commit leaf secrets at the suite’s KDF length, issue seven-day KeyPackages, and reject foreign-group commits before updating group state.
+
+- Replace custom KEM envelopes, handshakes, sessions and group crypto with signed OpenPGP direct chat and RFC 9420 MLS application messages.
+- Transport opaque Provider messages over bounded vanilla chat fragments. Use library AES-GCM to obscure the protocol header with a configurable key.
+- Limit MLS to one live group per client with manually authenticated KeyPackage, Welcome and Commit exchange. Re-invite members to recover after state loss.
+- Remove old packet codecs, presets, file transfer, relay and socket APIs. Existing 0.x identities, configuration, contact pins, histories and session/group state are incompatible and remain at their old paths. Set up fresh keys and contacts for v2.
+- Preserve the chat panel, opt-in direct chat history and signed update notice. OpenPGP direct chat does not provide forward secrecy.
+
+Older entries describe pre-v2 releases. Their implementation notes remain in the Git history.
+
 ## 0.29.0 — 2026-10-08
 
 - Increase encrypted chat capacity to 256 KiB per complete packet and 2,048 fragments, accepting four-digit indices/totals. Enlarge small configured slices when needed without exceeding the 256-character line limit. Reject oversized binary/encoded packets before retaining an entire oversized assembly.
 - Automatically select an available custom-payload transport at 50 ms pacing for messages that cannot finish at their configured rate. Capture transport and pacing per queued batch, account for queued waits at admission, and cancel expired sends before submitting stale ciphertext. Preserve fixed receive expiry, freshness, signature and replay checks.
 - Relay 1.9.0 removes aggregate/per-player/completed-outbox buffered-text quotas as requested. Message-count admission and fixed deadlines remain; larger concurrency can retain more memory. Upgrade both clients and update existing relay fragment configuration to 2,048.
 
-Details: [large chat packet capacity](docs/security/2026-10-08-large-chat-packets.md).
+Details: large chat packet capacity (see the corresponding release tag).
 
 ## 0.28.0 — 2026-10-08
 
@@ -25,7 +44,7 @@ Details: [large chat packet capacity](docs/security/2026-10-08-large-chat-packet
 - No packet layout, cryptographic algorithm, JSON format or stream API change. These progress bars cover encrypted chat/session/exchange fragments; raw API and built-in file streams retain their existing behavior.
 - Relay plugin 1.8.3 adds corresponding vanilla-chat sender and buffered-text quotas. k04m-reverseforward 1.3.2 remains compatible.
 
-Details and validation limits: [chat progress and sender quotas](docs/security/2026-10-08-chat-progress-and-quotas.md). Actual game rendering/networking, Windows permissions, the full high-cost PQ matrix and existing GitHub dependency alerts are not covered by this validation.
+Details and validation limits: chat progress and sender quotas (see the corresponding release tag). Actual game rendering/networking, Windows permissions, the full high-cost PQ matrix and existing GitHub dependency alerts are not covered by this validation.
 
 ## 0.27.5 — 2026-10-08
 
@@ -50,4 +69,4 @@ Details and validation limits: [chat progress and sender quotas](docs/security/2
 
 This is a targeted security update, not an independent security audit. Previously reported GitHub dependency alerts remain unresolved; the full high-cost PQ parameter matrix and actual game networking were not validated in this audit round.
 
-Details: [fragment audit](docs/security/2026-10-08-audit.md), [local storage](docs/security/2026-10-08-local-storage.md), [file receive deadline](docs/security/2026-10-08-file-receive-deadline.md).
+Details: fragment audit (see the corresponding release tag), local storage (see the corresponding release tag), file receive deadline (see the corresponding release tag).

@@ -1,13 +1,11 @@
 package dev.krypt04mcg.fragment;
 
-/** Bounds for encrypted chat packets; raw API/file streams have separate limits. */
 public final class ChatTransferLimits {
-    public static final int MAX_PACKET_BYTES = 256 * 1024;
-    public static final int MAX_ENCODED_PACKET_CHARS = (MAX_PACKET_BYTES * 4 + 2) / 3;
-    public static final int MAX_FRAGMENTS = 2048;
+    public static final int MAX_PACKET_BYTES = 12 * 1024;
+    public static final int MAX_RELAY_PACKET_BYTES = 144 * 1024;
+    public static final int MAX_RELAY_LINE_LENGTH = 8192 + 39;
+    public static final int MAX_FRAGMENTS = 80;
+    public static final int MAX_CHAT_MESSAGE_LENGTH = 256;
 
-    /**
-     * Prevents direct instantiation of this stateless utility.
-     */
     private ChatTransferLimits() {}
 }
