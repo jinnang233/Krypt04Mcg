@@ -16,13 +16,34 @@ jobs:
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '25.0.5+8.0.LTS'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-        with:
-          gradle-version: '9.8.0'
       - name: Build Fabric client
         shell: bash
-        run: gradle -p fabric build --no-daemon
+        run: ./gradlew -p fabric build --no-daemon --no-build-cache
       - name: Build NeoForge client
         shell: bash
-        run: gradle -p neoforge build --no-daemon
+        run: ./gradlew -p neoforge build --no-daemon --no-build-cache
+      - name: Verify reproducible JARs
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rebuild="$(mktemp -d)"
+          trap 'rm -rf "$rebuild"' EXIT
+          git archive HEAD | tar -x -C "$rebuild"
+          for loader in fabric neoforge; do
+            (cd "$rebuild" && ./gradlew -p "$loader" assemble --no-daemon --no-build-cache)
+            for output in "$loader"/build/libs/*.jar; do
+              case "$output" in
+                *-dev.jar|neoforge/*-sources.jar) continue ;;
+              esac
+              sha256sum "$output" "$rebuild/$output"
+              if ! cmp -s "$output" "$rebuild/$output"; then
+                diff -u <(unzip -v "$output") <(unzip -v "$rebuild/$output") || true
+                exit 1
+              fi
+              unzip -p "$output" META-INF/THIRD-PARTY-NOTICES.md |
+                cmp "$loader/build/generated/third-party-notices/META-INF/THIRD-PARTY-NOTICES.md" -
+            done
+          done

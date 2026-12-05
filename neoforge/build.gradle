@@ -20,6 +20,7 @@ neoForge {
 
 sourceSets.main.java.srcDirs('../src/main/java', '../common/src/main/java')
 sourceSets.main.resources.srcDir('../src/main/resources')
+apply from: '../gradle/third-party-notices.gradle'
 
 /**
  * Declares dependency repositories used by the build tool.

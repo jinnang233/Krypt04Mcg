@@ -41,6 +41,7 @@ loom {
 
 sourceSets.main.java.srcDir('../src/main/java')
 sourceSets.main.resources.srcDir('../src/main/resources')
+apply from: '../gradle/third-party-notices.gradle'
 sourceSets.client.java.srcDir('../common/src/main/java')
 sourceSets.test.java.srcDir('../src/test/java')
 sourceSets.test.resources.srcDir('../src/test/resources')
