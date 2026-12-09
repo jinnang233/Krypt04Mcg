@@ -15,7 +15,7 @@ jobs:
         shell: bash
         run: |
           versions=(gradle/minecraft/*.properties)
-          printf '%s\n' "${versions[@]##*/}" | jq -Rsc 'split("\n")[:-1] | map(rtrimstr(".properties"))' |
+          printf '%s\n' "${versions[@]##*/}" | jq -Rsc 'split("\n")[:-1] | map(rtrimstr(".properties")) | reverse' |
             sed 's/^/minecraft=/' >> "$GITHUB_OUTPUT"
   test:
     needs: targets
@@ -87,6 +87,7 @@ jobs:
           TARGET: ${{ matrix.loader }}-${{ matrix.minecraft }}
           LIBGL_ALWAYS_SOFTWARE: '1'
           ALSOFT_DRIVERS: 'null'
+          JAVA_TOOL_OPTIONS: -Drenderpearl.vulkan.allowcpudevice=true
         run: |
           set -euo pipefail
           log="$(mktemp)"
