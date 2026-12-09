@@ -50,7 +50,7 @@ public final class Krypt04McgMod implements ClientModInitializer {
                 !chatClient.receiveSystemChat(message, overlay));
         HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(MOD_ID, "transfer_progress"),
-                (graphics, delta) -> chatClient.renderProgress(graphics));
+                chatClient::renderProgress);
     }
 
     public static boolean hasClothConfig() {

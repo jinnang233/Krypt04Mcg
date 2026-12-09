@@ -46,7 +46,7 @@ public final class Krypt04McgMod {
         });
         modBus.addListener((RegisterGuiLayersEvent event) -> event.registerAboveAll(
                 Identifier.fromNamespaceAndPath(MOD_ID, "transfer_progress"),
-                (graphics, delta) -> chatClient.renderProgress(graphics)));
+                chatClient::renderProgress));
         container.registerExtensionPoint(IConfigScreenFactory.class, (client, parent) ->
                 OptionalClothConfig.configScreenFactory(hasClothConfig()).apply(parent));
         Krypt04McgKeyBindings.register(chatClient::openChatScreen, modBus);
