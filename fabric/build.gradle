@@ -2,9 +2,11 @@
  * Loads the build plugins that supply Minecraft integration and artifact tasks.
  */
 plugins {
-    id "net.fabricmc.fabric-loom" version "${loom_version}"
+    id "net.fabricmc.fabric-loom"
     id "maven-publish"
 }
+
+apply from: rootProject.file('gradle/minecraft-target.gradle')
 
 version = project.mod_version
 group = project.maven_group
@@ -13,7 +15,7 @@ group = project.maven_group
  * Sets artifact naming from the existing project properties.
  */
 base {
-    archivesName = project.archives_base_name
+    archivesName = "${project.archives_base_name}-mc${minecraft_version}"
 }
 
 /**
@@ -30,6 +32,7 @@ repositories {
  */
 loom {
     splitEnvironmentSourceSets()
+    fabricModJsonPath = rootProject.file('fabric/src/main/resources/fabric.mod.json')
 
     mods {
         krypt04mcg {
@@ -39,17 +42,12 @@ loom {
     }
 }
 
-sourceSets.main.java.srcDir('../src/main/java')
-sourceSets.main.resources.srcDir('../src/main/resources')
-apply from: '../gradle/third-party-notices.gradle'
-sourceSets.client.java.srcDir('../common/src/main/java')
-sourceSets.test.java.srcDir('../src/test/java')
-sourceSets.test.resources.srcDir('../src/test/resources')
-
-tasks.named('wrapper') {
-    scriptFile = file('../gradlew')
-    jarFile = file('../gradle/wrapper/gradle-wrapper.jar')
-}
+sourceSets.main.java.setSrcDirs([rootProject.file('src/main/java')])
+sourceSets.main.resources.setSrcDirs([rootProject.file('src/main/resources'), 'fabric/src/main/resources'])
+sourceSets.client.java.setSrcDirs(['common/src/main/java', 'fabric/src/client/java'])
+sourceSets.test.java.setSrcDirs([rootProject.file('src/test/java')])
+sourceSets.test.resources.setSrcDirs([rootProject.file('src/test/resources')])
+apply from: rootProject.file('gradle/third-party-notices.gradle')
 
 def bouncyCastleArtifacts = ['bcprov', 'bcutil', 'bcpg', 'bcmls']
 
@@ -94,8 +92,9 @@ processResources {
         rename { name -> name.replace("-jdk18on-${bouncycastle_version}.jar", '.jar') }
     }
     inputs.property "version", project.version
+    inputs.property "minecraft", fabric_minecraft_range
     filesMatching("fabric.mod.json") {
-        expand "version": project.version
+        expand version: project.version, minecraft: fabric_minecraft_range
     }
 }
 

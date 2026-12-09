@@ -33,34 +33,27 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
-      - name: Build Fabric client
-        run: ./gradlew -p fabric build --no-daemon
-
-      - name: Build NeoForge client
-        run: ./gradlew -p neoforge build --no-daemon
+      - name: Build and test clients
+        run: ./gradlew build --no-daemon
 
       - name: Collect release artifacts
         shell: bash
         run: |
-          mkdir -p release-artifacts
-          find fabric/build/libs -maxdepth 1 -type f -name "*.jar" \
-            ! -name "*-dev.jar" \
-            -exec cp {} release-artifacts/ \;
-          find neoforge/build/libs -maxdepth 1 -type f -name "*.jar" \
-            ! -name "*-sources.jar" \
-            ! -name "*-dev.jar" \
-            -exec cp {} release-artifacts/ \;
-          ls -la release-artifacts
-
-      - name: Collect third-party license notices
-        shell: bash
-        run: |
           set -euo pipefail
-          cp fabric/build/generated/third-party-notices/META-INF/THIRD-PARTY-NOTICES.md \
-            release-artifacts/THIRD_PARTY_NOTICES.md
-          for file in release-artifacts/*.jar; do
-            unzip -p "$file" META-INF/THIRD-PARTY-NOTICES.md | cmp release-artifacts/THIRD_PARTY_NOTICES.md -
+          mkdir -p release-artifacts
+          for target in versions/*; do
+            for file in "$target"/build/libs/*.jar; do
+              case "$file" in
+                *-dev.jar|versions/neoforge-*/build/libs/*-sources.jar) continue ;;
+              esac
+              unzip -p "$file" META-INF/THIRD-PARTY-NOTICES.md |
+                cmp "$target/build/generated/third-party-notices/META-INF/THIRD-PARTY-NOTICES.md" -
+              cp "$file" release-artifacts/
+            done
           done
+          cp versions/fabric-26.4/build/generated/third-party-notices/META-INF/THIRD-PARTY-NOTICES.md \
+            release-artifacts/THIRD_PARTY_NOTICES.md
+          ls -la release-artifacts
 
       - name: Generate snapshot tag
         id: snapshot
@@ -80,8 +73,8 @@ jobs:
           MOD_VERSION_NEOFORGE="$(sed -n 's/^mod_version=//p' neoforge/gradle.properties)"
           MOD_RELEASE_TYPE_FABRIC="$(sed -n 's/^release_type=//p' fabric/gradle.properties)"
           MOD_RELEASE_TYPE_NEOFORGE="$(sed -n 's/^release_type=//p' neoforge/gradle.properties)"
-          MOD_FABRIC_URL="https://github.com/${REPO}/releases/download/${TAG}/krypt04mcg-${MOD_VERSION_FABRIC}.jar"
-          MOD_NEOFORGE_URL="https://github.com/${REPO}/releases/download/${TAG}/krypt04mcg-neoforge-${MOD_VERSION_NEOFORGE}.jar"
+          MOD_FABRIC_URL="https://github.com/${REPO}/releases/download/${TAG}/krypt04mcg-mc26.4-${MOD_VERSION_FABRIC}.jar"
+          MOD_NEOFORGE_URL="https://github.com/${REPO}/releases/download/${TAG}/krypt04mcg-neoforge-mc26.4-${MOD_VERSION_NEOFORGE}.jar"
           SIGNATURE_POSTFIX=".sign"
           case "$MOD_RELEASE_TYPE_FABRIC" in
             alpha|beta) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
@@ -118,23 +111,17 @@ jobs:
           set -euo pipefail
 
           PREVIOUS_TAG="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)"
-          MINECRAFT_VERSION="$(sed -n 's/^minecraft_version=//p' fabric/gradle.properties)"
-          MOD_VERSION_FABRIC="$(sed -n 's/^mod_version=//p' fabric/gradle.properties)"
-          MOD_VERSION_NEOFORGE="$(sed -n 's/^mod_version=//p' neoforge/gradle.properties)"
-          MOD_RELEASE_TYPE_FABRIC="$(sed -n 's/^release_type=//p' fabric/gradle.properties)"
-          MOD_RELEASE_TYPE_NEOFORGE="$(sed -n 's/^release_type=//p' neoforge/gradle.properties)"
-
-          FABRIC_JAR="krypt04mcg-${MOD_VERSION_FABRIC}.jar"
-          NEOFORGE_JAR="krypt04mcg-neoforge-${MOD_VERSION_NEOFORGE}.jar"
           DOWNLOAD_BASE="https://github.com/${REPO}/releases/download/${TAG}"
 
           {
-            echo "Post-quantum encrypted messaging over ordinary Minecraft chat — Fabric and NeoForge builds for Minecraft ${MINECRAFT_VERSION}."
+            echo "Post-quantum encrypted messaging over ordinary Minecraft chat — Fabric and NeoForge builds."
             echo
-            echo "| Loader | Release type | Artifact |"
-            echo "| :--- | :--- | :--- |"
-            echo "| Fabric | \`${MOD_RELEASE_TYPE_FABRIC}\` | [\`${FABRIC_JAR}\`](${DOWNLOAD_BASE}/${FABRIC_JAR}) |"
-            echo "| NeoForge | \`${MOD_RELEASE_TYPE_NEOFORGE}\` | [\`${NEOFORGE_JAR}\`](${DOWNLOAD_BASE}/${NEOFORGE_JAR}) |"
+            echo "| Artifact |"
+            echo "| :--- |"
+            for file in release-artifacts/*.jar; do
+              filename="$(basename "$file")"
+              echo "| [\`${filename}\`](${DOWNLOAD_BASE}/${filename}) |"
+            done
             echo
             echo "## What's Changed"
             echo
@@ -181,7 +168,7 @@ jobs:
             echo
             echo "Signed update metadata (\`latest.json\`) is attached for the in-game update check."
             echo
-            echo "Third-party licenses are bundled in each JAR at \`META-INF/THIRD-PARTY-NOTICES.md\` and attached as \`THIRD_PARTY_NOTICES.md\`."
+            echo "Third-party licenses are bundled in each JAR at \`META-INF/THIRD-PARTY-NOTICES.md\` and the Minecraft 26.4 notices are also attached as \`THIRD_PARTY_NOTICES.md\`."
             echo
             echo "See the [README](https://github.com/${REPO}#readme) for installation, commands, and security notes."
           } > RELEASE_NOTE.md

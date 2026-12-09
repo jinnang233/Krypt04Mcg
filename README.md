@@ -91,12 +91,12 @@ Install the v2 JAR on both clients. 0.x clients and the reverse-forward extensio
 Use JDK 25 and Gradle 9.8.0. The first build needs the Minecraft, Fabric, NeoForge, Cloth Config and Mod Menu dependency repositories.
 
 ```sh
-./gradlew -p fabric build
-./gradlew -p neoforge build
+./gradlew build
+./gradlew :fabric-26.4:build :neoforge-26.4:build
 ```
 
-Client code shared by the two loaders lives in `common/src/main/java`. Loader-specific code and metadata live in `fabric/` and `neoforge/`. The root `src/` holds the protocol and transport core, shared resources and core tests. The Gradle wrapper in the repository root builds either loader. Fabric JARs are written to `fabric/build/libs/` and NeoForge JARs to `neoforge/build/libs/`.
+Client code shared by the two loaders lives in `common/src/main/java`. Loader-specific code and metadata live in `fabric/` and `neoforge/`. The root `src/` holds the protocol and transport core, shared resources and core tests. Stonecutter registers one build target per loader and Minecraft version from `gradle/minecraft/`. JARs include the Minecraft version in their names and go to `versions/<loader>-<minecraft>/build/libs/`.
 
 For byte-for-byte comparison with release builds, use Temurin 25.0.5+8 and the checked-in Gradle wrapper. The shared Gradle script generates the third-party notices before packaging, and the release workflow signs the resulting JARs as detached files. CI compares the SHA-256 hashes of the release JARs from two separate checkouts of the same commit on Linux, with the Gradle build cache disabled.
 
-For manual validation, run the Fabric and NeoForge clients in separate game directories, join a Minecraft 26.4 server, exchange test certificates and send in both directions. Repeat with matched and mismatched custom obfuscation keys, and with three MLS members across a removal. Verify that normal chat remains visible and a removed member cannot read messages sent in the new epoch.
+For manual validation, launch the clients with `:fabric-26.4:runClient` and `:neoforge-26.4:runClient` in separate game directories, join a Minecraft 26.4 server, exchange test certificates and send in both directions. Repeat with matched and mismatched custom obfuscation keys, and with three MLS members across a removal. Verify that normal chat remains visible and a removed member cannot read messages sent in the new epoch.

@@ -1,7 +1,0 @@
-/**
- * Configures resolution of build plugins before project evaluation.
- */
-pluginManagement {
-    repositories { gradlePluginPortal() }
-}
-rootProject.name = 'Krypt04Mcg-NeoForge'

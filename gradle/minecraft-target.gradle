@@ -1,0 +1,10 @@
+def loaderProperties = new Properties()
+def loaderFile = rootProject.file("${name.split('-', 2)[0]}/gradle.properties")
+loaderFile.withReader('UTF-8') { loaderProperties.load(it) }
+
+def targetProperties = new Properties()
+def targetFile = rootProject.file("gradle/minecraft/${stonecutter.current.version}.properties")
+targetFile.withReader('UTF-8') { targetProperties.load(it) }
+loaderProperties.each { key, value -> ext.set(key, value) }
+targetProperties.each { key, value -> ext.set(key, value) }
+ext.minecraft_version = stonecutter.current.version

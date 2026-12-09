@@ -5,11 +5,26 @@ on:
 permissions:
   contents: read
 jobs:
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      minecraft: ${{ steps.versions.outputs.minecraft }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: versions
+        shell: bash
+        run: |
+          versions=(gradle/minecraft/*.properties)
+          printf '%s\n' "${versions[@]##*/}" | jq -Rsc 'split("\n")[:-1] | map(rtrimstr(".properties"))' |
+            sed 's/^/minecraft=/' >> "$GITHUB_OUTPUT"
   test:
+    needs: targets
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        minecraft: ${{ fromJSON(needs.targets.outputs.minecraft) }}
+        loader: [fabric, neoforge]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -18,32 +33,29 @@ jobs:
           distribution: temurin
           java-version: '25.0.5+8.0.LTS'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-      - name: Build Fabric client
+      - name: Build and test client
         shell: bash
-        run: ./gradlew -p fabric build --no-daemon --no-build-cache
-      - name: Build NeoForge client
-        shell: bash
-        run: ./gradlew -p neoforge build --no-daemon --no-build-cache
+        run: ./gradlew ":${{ matrix.loader }}-${{ matrix.minecraft }}:build" --no-daemon --no-build-cache
       - name: Verify reproducible JARs
         if: runner.os == 'Linux'
         shell: bash
+        env:
+          TARGET: ${{ matrix.loader }}-${{ matrix.minecraft }}
         run: |
           set -euo pipefail
           rebuild="$(mktemp -d)"
           trap 'rm -rf "$rebuild"' EXIT
           git archive HEAD | tar -x -C "$rebuild"
-          for loader in fabric neoforge; do
-            (cd "$rebuild" && ./gradlew -p "$loader" assemble --no-daemon --no-build-cache)
-            for output in "$loader"/build/libs/*.jar; do
-              case "$output" in
-                *-dev.jar|neoforge/*-sources.jar) continue ;;
-              esac
-              sha256sum "$output" "$rebuild/$output"
-              if ! cmp -s "$output" "$rebuild/$output"; then
-                diff -u <(unzip -v "$output") <(unzip -v "$rebuild/$output") || true
-                exit 1
-              fi
-              unzip -p "$output" META-INF/THIRD-PARTY-NOTICES.md |
-                cmp "$loader/build/generated/third-party-notices/META-INF/THIRD-PARTY-NOTICES.md" -
-            done
+          (cd "$rebuild" && ./gradlew ":${TARGET}:assemble" --no-daemon --no-build-cache)
+          for output in "versions/$TARGET"/build/libs/*.jar; do
+            case "$output" in
+              *-dev.jar) continue ;;
+            esac
+            sha256sum "$output" "$rebuild/$output"
+            if ! cmp -s "$output" "$rebuild/$output"; then
+              diff -u <(unzip -v "$output") <(unzip -v "$rebuild/$output") || true
+              exit 1
+            fi
+            unzip -p "$output" META-INF/THIRD-PARTY-NOTICES.md |
+              cmp "versions/$TARGET/build/generated/third-party-notices/META-INF/THIRD-PARTY-NOTICES.md" -
           done

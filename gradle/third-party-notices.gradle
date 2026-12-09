@@ -1,32 +1,33 @@
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 
-def licenses = rootProject.file('../THIRD_PARTY')
-def fabricProperties = rootProject.file('../fabric/gradle.properties')
-def neoForgeProperties = rootProject.file('../neoforge/gradle.properties')
+def licenses = rootProject.file('THIRD_PARTY')
+def fabricProperties = rootProject.file('fabric/gradle.properties')
+def targetProperties = rootProject.file("gradle/minecraft/${minecraft_version}.properties")
 def noticeDirectory = layout.buildDirectory.dir('generated/third-party-notices')
 
 def generateThirdPartyNotices = tasks.register('generateThirdPartyNotices') {
-    inputs.files(fabricProperties, neoForgeProperties, licenses)
+    inputs.files(fabricProperties, targetProperties, licenses)
     outputs.dir(noticeDirectory)
 
     doLast {
         def fabric = new Properties()
         fabricProperties.withReader('UTF-8') { fabric.load(it) }
-        def neoforge = new Properties()
-        neoForgeProperties.withReader('UTF-8') { neoforge.load(it) }
+
+        def target = new Properties()
+        targetProperties.withReader('UTF-8') { target.load(it) }
 
         def components = [
             ['Bouncy Castle', "Version: ${fabric.bouncycastle_version} (bcprov, bcutil, bcpg and bcmls)",
                 'https://www.bouncycastle.org/', 'MIT License / Bouncy Castle License', 'BOUNCYCASTLE_LICENSE'],
-            ['Fabric API', "Dependency: net.fabricmc.fabric-api:fabric-api:${fabric.fabric_api_version}",
+            ['Fabric API', "Dependency: net.fabricmc.fabric-api:fabric-api:${target.fabric_api_version}",
                 'https://fabricmc.net/', 'Apache-2.0', 'FABRIC_API_LICENSE'],
             ['Fabric Loader', "Dependency: net.fabricmc:fabric-loader:${fabric.loader_version}",
                 'https://fabricmc.net/', 'Apache-2.0', 'FABRIC_LOADER_LICENSE'],
             ['Fabric Loom', "Version: ${fabric.loom_version}", 'https://fabricmc.net/', 'MIT', 'FABRIC_LOOM_LICENSE'],
-            ['NeoForge', "Version: ${neoforge.neo_version}", 'https://neoforged.net/', 'LGPL-2.1', 'NEOFORGE_LICENSE'],
-            ['Cloth Config', "Version: ${fabric.cloth_config_version} (Fabric), ${neoforge.cloth_config_version} (NeoForge)",
+            ['NeoForge', "Version: ${target.neo_version}", 'https://neoforged.net/', 'LGPL-2.1', 'NEOFORGE_LICENSE'],
+            ['Cloth Config', "Version: ${target.cloth_config_version} (Fabric and NeoForge)",
                 'https://github.com/shedaniel/cloth-config', 'LGPL', 'CLOTH_CONFIG_LICENSE'],
-            ['Mod Menu', "Dependency: com.terraformersmc:modmenu:${fabric.modmenu_version}",
+            ['Mod Menu', "Dependency: com.terraformersmc:modmenu:${target.modmenu_version}",
                 'https://github.com/TerraformersMC/ModMenu', 'MIT', 'MOD_MENU_LICENSE']
         ]
 
