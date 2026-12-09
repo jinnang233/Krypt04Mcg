@@ -9,6 +9,8 @@ import net.neoforged.bus.api.IEventBus;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
+//? if <26.3
+/*import org.lwjgl.glfw.GLFW;*/
 
 public final class Krypt04McgKeyBindings {
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
@@ -30,8 +32,13 @@ public final class Krypt04McgKeyBindings {
     public static void register(Runnable openChatScreen, IEventBus modBus) {
         KeyMapping openChatGui = new KeyMapping(
                 "key.krypt04mcg.open_chat_gui",
+                //? if <26.3 {
+                /*InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_K,
+                *///?} else {
                 InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_K,
+                //?}
                 CATEGORY
         );
         modBus.addListener((RegisterKeyMappingsEvent event) -> {
