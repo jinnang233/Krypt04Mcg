@@ -59,3 +59,29 @@ jobs:
             unzip -p "$output" META-INF/THIRD-PARTY-NOTICES.md |
               cmp "versions/$TARGET/build/generated/third-party-notices/META-INF/THIRD-PARTY-NOTICES.md" -
           done
+      - name: Smoke-test client startup
+        if: runner.os == 'Linux'
+        timeout-minutes: 8
+        shell: bash
+        env:
+          TARGET: ${{ matrix.loader }}-${{ matrix.minecraft }}
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          setsid xvfb-run -a ./gradlew ":${TARGET}:runClient" --no-daemon --console=plain >"$log" 2>&1 &
+          client=$!
+          trap 'kill -TERM -- "-$client" 2>/dev/null || true; tail -n 120 "$log"; rm -f "$log"' EXIT
+          for attempt in {1..105}; do
+            kill -0 "$client" 2>/dev/null || exit 1
+            if grep -Eq 'Krypt04Mcg could not initialize|Failed to load embedded Bouncy Castle' "$log"; then
+              exit 1
+            fi
+            if grep -q 'Sound engine started' "$log"; then
+              sleep 10
+              kill -0 "$client" 2>/dev/null
+              exit 0
+            fi
+            sleep 4
+          done
+          exit 1
