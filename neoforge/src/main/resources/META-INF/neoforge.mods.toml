@@ -13,13 +13,13 @@ displayTest="IGNORE_ALL_VERSION"
 [[dependencies.krypt04mcg]]
 modId="neoforge"
 type="required"
-versionRange="[26.3,)"
+versionRange="[26.4.0.0-beta,)"
 ordering="NONE"
 side="CLIENT"
 
 [[dependencies.krypt04mcg]]
 modId="minecraft"
 type="required"
-versionRange="[26.3,26.4)"
+versionRange="[26.4,26.5)"
 ordering="NONE"
 side="CLIENT"

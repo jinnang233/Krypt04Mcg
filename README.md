@@ -3,7 +3,7 @@
 > [!WARNING]
 > Krypt04Mcg v2(v1.0.0) is **NOT** completed.
 
-Krypt04Mcg is an experimental Fabric and NeoForge client mod for Minecraft 26.3 and Java 25. It carries signed OpenPGP messages and MLS group messages in Minecraft player chat. Players need the v2 mod and a server that delivers ordinary player chat without rewriting or dropping the message body. The mod uses vanilla chat and hides echoes of fragments it recently sent. Incoming lines that match the complete transport fragment format are hidden before reassembly. Ordinary chat remains visible unless it exactly matches that format. Hiding a line does not authenticate the fragment. The server still receives the fragment lines.
+Krypt04Mcg is an experimental Fabric and NeoForge client mod for Minecraft 26.4 and Java 25. It carries signed OpenPGP messages and MLS group messages in Minecraft player chat. Players need the v2 mod and a server that delivers ordinary player chat without rewriting or dropping the message body. The mod uses vanilla chat and hides echoes of fragments it recently sent. Incoming lines that match the complete transport fragment format are hidden before reassembly. Ordinary chat remains visible unless it exactly matches that format. Hiding a line does not authenticate the fragment. The server still receives the fragment lines.
 
 This release has not been independently audited. The server and players can observe ciphertext fragments, the in-game sender, their size, and their timing. The default obfuscation key is public. It hides protocol headers from casual inspection and supplies no evidence of who sent a message.
 
@@ -99,4 +99,4 @@ Client code shared by the two loaders lives in `common/src/main/java`. Loader-sp
 
 For byte-for-byte comparison with release builds, use Temurin 25.0.5+8 and the checked-in Gradle wrapper. The shared Gradle script generates the third-party notices before packaging, and the release workflow signs the resulting JARs as detached files. CI compares the SHA-256 hashes of the release JARs from two separate checkouts of the same commit on Linux, with the Gradle build cache disabled.
 
-For manual validation, run the Fabric and NeoForge clients in separate game directories, join a Minecraft 26.3 server, exchange test certificates and send in both directions. Repeat with matched and mismatched custom obfuscation keys, and with three MLS members across a removal. Verify that normal chat remains visible and a removed member cannot read messages sent in the new epoch.
+For manual validation, run the Fabric and NeoForge clients in separate game directories, join a Minecraft 26.4 server, exchange test certificates and send in both directions. Repeat with matched and mismatched custom obfuscation keys, and with three MLS members across a removal. Verify that normal chat remains visible and a removed member cannot read messages sent in the new epoch.
