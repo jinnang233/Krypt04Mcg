@@ -1,5 +1,3 @@
-import java.util.Properties
-
 pluginManagement {
     repositories {
         maven("https://maven.fabricmc.net/") {
@@ -8,7 +6,7 @@ pluginManagement {
         gradlePluginPortal()
         mavenCentral()
     }
-    val fabricProperties = Properties()
+    val fabricProperties = java.util.Properties()
     file("fabric/gradle.properties").reader(Charsets.UTF_8).use { fabricProperties.load(it) }
     plugins {
         id("net.fabricmc.fabric-loom") version fabricProperties.getProperty("loom_version")
