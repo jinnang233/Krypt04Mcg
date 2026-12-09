@@ -91,6 +91,9 @@ public final class Krypt04McgChatScreen extends Screen {
     }
 
     @Override
+    //? if <26.4 {
+    /*public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    *///?} else
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, PANEL_COLOR);
         graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 26, HEADER_COLOR);
@@ -114,6 +117,9 @@ public final class Krypt04McgChatScreen extends Screen {
             graphics.text(font, Component.translatable("text.krypt04mcg.gui.no_players"), panelX + 12,
                     panelY + 56, 0xFFD8A657, false);
         }
+        //? if <26.4 {
+        /*super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        *///?} else
         super.extractRenderState(graphics);
         graphics.nextStratum();
         renderProgress.accept(graphics);
@@ -315,6 +321,9 @@ public final class Krypt04McgChatScreen extends Screen {
         }
 
         @Override
+        //? if <26.4 {
+        /*protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        *///?} else
         protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
             int targetIndex = targetIndex();
             if (targetIndex >= targets.size()) {
