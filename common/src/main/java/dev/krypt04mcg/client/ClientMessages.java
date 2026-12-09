@@ -68,10 +68,17 @@ public final class ClientMessages {
         var client = Minecraft.getInstance();
         client.execute(() -> {
             if (client.gui != null) {
-                client.gui.hud.getChat().addClientSystemMessage(
+                addSystemMessage(client,
                         Component.literal(messagePrefixWithSpace()).append(content));
             }
         });
+    }
+
+    public static void addSystemMessage(Minecraft client, Component message) {
+        //? if <26.2 {
+        /*client.gui.getChat().addClientSystemMessage(message);
+        *///?} else
+        client.gui.hud.getChat().addClientSystemMessage(message);
     }
 
     public static void showUpdateAvailable(Minecraft client, UpdateChecker.UpdateInfo update, String currentVersion) {
@@ -82,11 +89,11 @@ public final class ClientMessages {
                 .withColor(ChatFormatting.AQUA)
                 .withUnderlined(true)
                 .withClickEvent(new ClickEvent.OpenUrl(URI.create(update.releasePageUrl()))));
-        client.gui.hud.getChat().addClientSystemMessage(Component.empty()
+        addSystemMessage(client, Component.empty()
                 .append(Component.literal(messagePrefixWithSpace()).withStyle(ChatFormatting.RED, ChatFormatting.BOLD))
                 .append(Component.translatable("text.krypt04mcg.update.available", update.version(), currentVersion)
                         .withStyle(ChatFormatting.GOLD)));
-        client.gui.hud.getChat().addClientSystemMessage(Component.empty()
+        addSystemMessage(client, Component.empty()
                 .append(Component.literal(messagePrefixWithSpace()).withStyle(ChatFormatting.RED, ChatFormatting.BOLD))
                 .append(Component.translatable("text.krypt04mcg.update.link", link).withStyle(ChatFormatting.GRAY)));
     }

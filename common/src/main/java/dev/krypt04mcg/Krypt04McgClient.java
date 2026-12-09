@@ -69,7 +69,12 @@ final class Krypt04McgClient {
 
     void openChatScreen() {
         var client = Minecraft.getInstance();
-        if (chat != null) client.gui.setScreen(new Krypt04McgChatScreen(chat, hud::render));
+        if (chat == null) return;
+        var screen = new Krypt04McgChatScreen(chat, hud::render);
+        //? if <26.2 {
+        /*client.setScreen(screen);
+        *///?} else
+        client.gui.setScreen(screen);
     }
 
     void tick() {
@@ -93,7 +98,7 @@ final class Krypt04McgClient {
             return;
         }
         if (config.showDisclaimerWarning) {
-            client.gui.hud.getChat().addClientSystemMessage(
+            ClientMessages.addSystemMessage(client,
                     Component.translatable("text.krypt04mcg.warning.disclaimer").withStyle(ChatFormatting.GOLD));
         }
         runUpdateCheck(client, version, loader);

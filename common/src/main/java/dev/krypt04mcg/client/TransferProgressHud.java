@@ -30,7 +30,11 @@ public final class TransferProgressHud {
      */
     public void render(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.gui.hud.isHidden()) return;
+        //? if <26.2 {
+        /*boolean guiHidden = client.options.hideGui;
+        *///?} else
+        boolean guiHidden = client.gui.hud.isHidden();
+        if (client.player == null || guiHidden) return;
         int width = Math.min(220, graphics.guiWidth() - 16);
         int availableRows = Math.min(4, (graphics.guiHeight() - 64) / 36);
         if (width < 100 || availableRows <= 0) return;

@@ -284,7 +284,7 @@ public final class Krypt04McgChatScreen extends Screen {
         try {
             chatSendService.contacts().forEach(name -> targets.add(new Target(name, false)));
         } catch (java.io.IOException e) {
-            Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(
+            ClientMessages.addSystemMessage(Minecraft.getInstance(),
                     Component.literal(ClientMessages.messagePrefix() + " " + e.getMessage()));
         }
         if (chatSendService.hasGroup()) targets.add(new Target(ChatSendService.GROUP, true));
