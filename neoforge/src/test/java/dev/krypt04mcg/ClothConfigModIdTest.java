@@ -23,7 +23,8 @@ final class ClothConfigModIdTest {
         Path artifact = Path.of(AutoConfig.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         try (JarFile jar = new JarFile(artifact.toFile())) {
             var metadata = jar.getJarEntry("META-INF/neoforge.mods.toml");
-            assertNotNull(metadata, "The dependency must be the NeoForge Cloth Config artifact");
+            if (metadata == null) metadata = jar.getJarEntry("META-INF/mods.toml");
+            assertNotNull(metadata, "The Cloth Config dependency must declare loader metadata");
             String toml;
             try (var input = jar.getInputStream(metadata)) {
                 toml = new String(input.readAllBytes(), StandardCharsets.UTF_8);

@@ -31,6 +31,8 @@ def generateThirdPartyNotices = tasks.register('generateThirdPartyNotices') {
                 'https://github.com/TerraformersMC/ModMenu', 'MIT', 'MOD_MENU_LICENSE']
         ]
 
+        if (!target.neo_version) components.removeAll { it[0] == 'NeoForge' }
+
         def notice = new StringBuilder('# Third-party notices\n\n')
         notice.append('Third-party software used to build or run Krypt04Mcg.\n')
         components.each { name, version, url, license, filename ->

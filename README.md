@@ -88,7 +88,7 @@ Install the v2 JAR on both clients. 0.x clients and the reverse-forward extensio
 
 ## Build
 
-Use JDK 25 and Gradle 9.8.0. The first build needs the Minecraft, Fabric, NeoForge, Cloth Config and Mod Menu dependency repositories.
+Use JDK 25 to run Gradle 9.8.0. Builds targeting Minecraft 1.x use a JDK 21 toolchain. This includes Minecraft 1.19.1 through 1.20.4, which normally run on Java 17. The current Krypt04Mcg core requires Java 21 for these builds. The first build needs the Minecraft, Fabric, NeoForge, Cloth Config and Mod Menu dependency repositories.
 
 ```sh
 ./gradlew build
@@ -96,6 +96,8 @@ Use JDK 25 and Gradle 9.8.0. The first build needs the Minecraft, Fabric, NeoFor
 ```
 
 Client code shared by the two loaders lives in `common/src/main/java`. Loader-specific code and metadata live in `fabric/` and `neoforge/`. The root `src/` holds the protocol and transport core, shared resources and core tests. Stonecutter registers one build target per loader and Minecraft version from `gradle/minecraft/`. JARs include the Minecraft version in their names and go to `versions/<loader>-<minecraft>/build/libs/`.
+
+CI tests the 29 stable Minecraft releases from 1.19.1 through 26.4 on Linux. NeoForge targets start at 1.20.1 and the earlier targets use Fabric. The registered targets are for compatibility testing. See [HANDOFF.md](HANDOFF.md) for the validated releases and work in progress.
 
 For byte-for-byte comparison with release builds, use Temurin 25.0.5+8 and the checked-in Gradle wrapper. The shared Gradle script generates the third-party notices before packaging, and the release workflow signs the resulting JARs as detached files. CI compares the SHA-256 hashes of the release JARs from two separate checkouts of the same commit on Linux, with the Gradle build cache disabled.
 

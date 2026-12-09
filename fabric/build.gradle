@@ -2,11 +2,13 @@
  * Loads the build plugins that supply Minecraft integration and artifact tasks.
  */
 plugins {
-    id "net.fabricmc.fabric-loom"
+    id "net.fabricmc.fabric-loom" apply false
+    id "net.fabricmc.fabric-loom-remap" apply false
     id "maven-publish"
 }
 
 apply from: rootProject.file('gradle/minecraft-target.gradle')
+apply plugin: obfuscated_minecraft ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
 
 version = project.mod_version
 group = project.maven_group
@@ -63,11 +65,15 @@ configurations {
  */
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-
-    compileOnly "me.shedaniel.cloth:cloth-config-fabric:${project.cloth_config_version}"
-    compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+    def modImplementationConfiguration = obfuscated_minecraft ? 'modImplementation' : 'implementation'
+    def modCompileOnlyConfiguration = obfuscated_minecraft ? 'modCompileOnly' : 'compileOnly'
+    if (obfuscated_minecraft) {
+        mappings loom.officialMojangMappings()
+    }
+    add(modImplementationConfiguration, "net.fabricmc:fabric-loader:${project.loader_version}")
+    add(modImplementationConfiguration, "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}")
+    add(modCompileOnlyConfiguration, "me.shedaniel.cloth:cloth-config-fabric:${project.cloth_config_version}")
+    add(modCompileOnlyConfiguration, "com.terraformersmc:modmenu:${project.modmenu_version}")
 
     bouncyCastleArtifacts.each { library ->
         def artifact = "org.bouncycastle:${library}-jdk18on:${bouncycastle_version}"
@@ -93,8 +99,9 @@ processResources {
     }
     inputs.property "version", project.version
     inputs.property "minecraft", fabric_minecraft_range
+    inputs.property "java", java_version
     filesMatching("fabric.mod.json") {
-        expand version: project.version, minecraft: fabric_minecraft_range
+        expand version: project.version, minecraft: fabric_minecraft_range, java: java_version
     }
 }
 
@@ -102,7 +109,7 @@ processResources {
  * Configures the named build task with the existing compilation, verification or packaging settings.
  */
 tasks.withType(JavaCompile).configureEach {
-    it.options.release = 25
+    it.options.release = java_version
 }
 
 /**
@@ -110,8 +117,7 @@ tasks.withType(JavaCompile).configureEach {
  */
 java {
     withSourcesJar()
-    sourceCompatibility = JavaVersion.VERSION_25
-    targetCompatibility = JavaVersion.VERSION_25
+    toolchain.languageVersion = JavaLanguageVersion.of(java_version)
 }
 
 /**

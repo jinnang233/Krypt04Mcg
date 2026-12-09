@@ -28,7 +28,9 @@ jobs:
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
         with:
           distribution: temurin
-          java-version: "25.0.5+8.0.LTS"
+          java-version: |
+            21
+            25.0.5+8.0.LTS
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
@@ -37,6 +39,7 @@ jobs:
         run: ./gradlew build --no-daemon
 
       - name: Collect release artifacts
+        id: artifacts
         shell: bash
         run: |
           set -euo pipefail
@@ -51,7 +54,16 @@ jobs:
               cp "$file" release-artifacts/
             done
           done
-          cp versions/fabric-26.4/build/generated/third-party-notices/META-INF/THIRD-PARTY-NOTICES.md \
+          versions=(gradle/minecraft/*.properties)
+          latest="$(printf '%s\n' "${versions[@]##*/}" | sed 's/\.properties$//' | sort -V | tail -n 1)"
+          fabric_version="$(sed -n 's/^mod_version=//p' fabric/gradle.properties)"
+          neoforge_version="$(sed -n 's/^mod_version=//p' neoforge/gradle.properties)"
+          fabric_jar="krypt04mcg-mc$latest-$fabric_version.jar"
+          neoforge_jar="krypt04mcg-neoforge-mc$latest-$neoforge_version.jar"
+          test -f "release-artifacts/$fabric_jar"
+          test -f "release-artifacts/$neoforge_jar"
+          printf 'latest=%s\nfabric_jar=%s\nneoforge_jar=%s\n' "$latest" "$fabric_jar" "$neoforge_jar" >> "$GITHUB_OUTPUT"
+          cp "versions/fabric-$latest/build/generated/third-party-notices/META-INF/THIRD-PARTY-NOTICES.md" \
             release-artifacts/THIRD_PARTY_NOTICES.md
           ls -la release-artifacts
 
@@ -68,13 +80,15 @@ jobs:
           REPO: ${{ github.repository }}
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || steps.snapshot.outputs.tag }}
           RELEASE_NAME: ${{ github.ref_type == 'tag' && github.ref_name || steps.snapshot.outputs.name }}
+          FABRIC_JAR: ${{ steps.artifacts.outputs.fabric_jar }}
+          NEOFORGE_JAR: ${{ steps.artifacts.outputs.neoforge_jar }}
         run: |
           MOD_VERSION_FABRIC="$(sed -n 's/^mod_version=//p' fabric/gradle.properties)"
           MOD_VERSION_NEOFORGE="$(sed -n 's/^mod_version=//p' neoforge/gradle.properties)"
           MOD_RELEASE_TYPE_FABRIC="$(sed -n 's/^release_type=//p' fabric/gradle.properties)"
           MOD_RELEASE_TYPE_NEOFORGE="$(sed -n 's/^release_type=//p' neoforge/gradle.properties)"
-          MOD_FABRIC_URL="https://github.com/${REPO}/releases/download/${TAG}/krypt04mcg-mc26.4-${MOD_VERSION_FABRIC}.jar"
-          MOD_NEOFORGE_URL="https://github.com/${REPO}/releases/download/${TAG}/krypt04mcg-neoforge-mc26.4-${MOD_VERSION_NEOFORGE}.jar"
+          MOD_FABRIC_URL="https://github.com/${REPO}/releases/download/${TAG}/$FABRIC_JAR"
+          MOD_NEOFORGE_URL="https://github.com/${REPO}/releases/download/${TAG}/$NEOFORGE_JAR"
           SIGNATURE_POSTFIX=".sign"
           case "$MOD_RELEASE_TYPE_FABRIC" in
             alpha|beta) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
@@ -101,12 +115,16 @@ jobs:
         with:
           vt_api_key: ${{ secrets.VT_API_KEY }}
           files: |
-            release-artifacts/*.jar
+            release-artifacts/${{ steps.artifacts.outputs.fabric_jar }}
+            release-artifacts/${{ steps.artifacts.outputs.neoforge_jar }}
       - name: Generate release notes
         shell: bash
         env:
           REPO: ${{ github.repository }}
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || steps.snapshot.outputs.tag }}
+          LATEST: ${{ steps.artifacts.outputs.latest }}
+          FABRIC_JAR: ${{ steps.artifacts.outputs.fabric_jar }}
+          NEOFORGE_JAR: ${{ steps.artifacts.outputs.neoforge_jar }}
         run: |
           set -euo pipefail
 
@@ -160,7 +178,11 @@ jobs:
             for file in release-artifacts/*.jar; do
               sha256="$(sha256sum "$file" | awk '{print $1}')"
               filename="$(basename "$file")"
-              echo "| \`${filename}\` | \`${sha256}\` | [VirusTotal](https://www.virustotal.com/gui/file/${sha256}) |"
+              scan=""
+              if [[ "$filename" == "$FABRIC_JAR" || "$filename" == "$NEOFORGE_JAR" ]]; then
+                scan="[VirusTotal](https://www.virustotal.com/gui/file/${sha256})"
+              fi
+              echo "| \`${filename}\` | \`${sha256}\` | $scan |"
             done
 
             echo
@@ -168,7 +190,7 @@ jobs:
             echo
             echo "Signed update metadata (\`latest.json\`) is attached for the in-game update check."
             echo
-            echo "Third-party licenses are bundled in each JAR at \`META-INF/THIRD-PARTY-NOTICES.md\` and the Minecraft 26.4 notices are also attached as \`THIRD_PARTY_NOTICES.md\`."
+            echo "Third-party licenses are bundled in each JAR at \`META-INF/THIRD-PARTY-NOTICES.md\` and the Minecraft ${LATEST} notices are also attached as \`THIRD_PARTY_NOTICES.md\`."
             echo
             echo "See the [README](https://github.com/${REPO}#readme) for installation, commands, and security notes."
           } > RELEASE_NOTE.md

@@ -10,7 +10,9 @@ pluginManagement {
     file("fabric/gradle.properties").reader(Charsets.UTF_8).use { fabricProperties.load(it) }
     plugins {
         id("net.fabricmc.fabric-loom") version fabricProperties.getProperty("loom_version")
+        id("net.fabricmc.fabric-loom-remap") version fabricProperties.getProperty("loom_version")
         id("net.neoforged.moddev") version "2.0.150"
+        id("net.neoforged.moddev.legacyforge") version "2.0.150"
     }
 }
 
@@ -27,7 +29,11 @@ stonecutter {
             .sortedBy { it.name }) {
             val minecraft = file.nameWithoutExtension
             version("fabric-$minecraft", minecraft).buildscript("fabric/build.gradle")
-            version("neoforge-$minecraft", minecraft).buildscript("neoforge/build.gradle")
+            val dependencies = java.util.Properties()
+            file.reader(Charsets.UTF_8).use { dependencies.load(it) }
+            if (dependencies.containsKey("neo_version")) {
+                version("neoforge-$minecraft", minecraft).buildscript("neoforge/build.gradle")
+            }
         }
         vcsVersion.set("fabric-26.4")
     }

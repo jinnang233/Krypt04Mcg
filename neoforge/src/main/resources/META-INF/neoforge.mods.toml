@@ -11,15 +11,15 @@ description="OpenPGP and MLS encrypted chat over Minecraft chat fragments."
 displayTest="IGNORE_ALL_VERSION"
 
 [[dependencies.krypt04mcg]]
-modId="neoforge"
-type="required"
-versionRange="[${neoforge},)"
+modId="${loader_id}"
+${dependency_type}
+versionRange="[${loader_version},)"
 ordering="NONE"
 side="CLIENT"
 
 [[dependencies.krypt04mcg]]
 modId="minecraft"
-type="required"
+${dependency_type}
 versionRange="${minecraft}"
 ordering="NONE"
 side="CLIENT"
