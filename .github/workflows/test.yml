@@ -37,7 +37,18 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ matrix.loader }}-${{ matrix.minecraft }}
-        run: ./gradlew ":${TARGET}:build" --no-daemon --no-build-cache
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          trap 'rm -f "$log"' EXIT
+          if ! ./gradlew ":${TARGET}:build" --no-daemon --no-build-cache --console=plain 2>&1 | tee "$log"; then
+            detail="$(grep -m1 -A20 '^\* What went wrong:' "$log" || tail -n 20 "$log")"
+            detail="${detail//%/%25}"
+            detail="${detail//$'\r'/%0D}"
+            detail="${detail//$'\n'/%0A}"
+            printf '::error title=Gradle build failed::%s\n' "$detail"
+            exit 1
+          fi
       - name: Verify reproducible JARs
         if: runner.os == 'Linux'
         shell: bash
