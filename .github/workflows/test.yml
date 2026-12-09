@@ -20,6 +20,7 @@ jobs:
   test:
     needs: targets
     strategy:
+      max-parallel: 4
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
@@ -72,6 +73,12 @@ jobs:
             unzip -p "$output" META-INF/THIRD-PARTY-NOTICES.md |
               cmp "versions/$TARGET/build/generated/third-party-notices/META-INF/THIRD-PARTY-NOTICES.md" -
           done
+      - name: Install software rendering drivers
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
       - name: Smoke-test client startup
         if: runner.os == 'Linux'
         timeout-minutes: 8
@@ -83,7 +90,10 @@ jobs:
         run: |
           set -euo pipefail
           log="$(mktemp)"
-          setsid xvfb-run -a ./gradlew ":${TARGET}:runClient" --no-daemon --console=plain >"$log" 2>&1 &
+          vulkan_drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json)
+          test -r "${vulkan_drivers[0]}"
+          export VK_DRIVER_FILES="${vulkan_drivers[0]}"
+          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX' ./gradlew ":${TARGET}:runClient" --no-daemon --console=plain >"$log" 2>&1 &
           client=$!
           cleanup() {
             status=$?
@@ -101,7 +111,8 @@ jobs:
           trap cleanup EXIT
           for attempt in {1..105}; do
             kill -0 "$client" 2>/dev/null || exit 1
-            if grep -Eq 'Krypt04Mcg could not initialize|Failed to load embedded Bouncy Castle' "$log"; then
+            if grep -Eq 'Krypt04Mcg could not initialize|Failed to load embedded Bouncy Castle' "$log" ||
+              { grep -q 'Failed to create backend Vulkan' "$log" && grep -q 'Failed to create backend OpenGL' "$log"; }; then
               exit 1
             fi
             if grep -Eq 'Sound engine started|Created: .*textures/atlas/' "$log"; then
