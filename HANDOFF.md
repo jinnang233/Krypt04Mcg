@@ -30,6 +30,12 @@ The current request is to register all stable Minecraft releases from 1.19.1 to 
 
 Fabric 1.x uses the remapping Loom plugin and Mojang mappings. Both loaders use Java 21 for 1.x targets and Java 25 for the 26.x series. Java 17 rejects collection calls in `OpenPgp`, `ChatTransport`, and `ChatConversationStore`. The first consolidated run tests each target separately within four Linux jobs and builds the latest version on Windows. This keeps a Gradle configuration failure in one target from hiding the results of the others. Use the per-job build summary and annotations to group failures, then validate the fixes in a single follow-up run. The previous Linux client smoke checks remain reproducible via the per-target `runClient` commands. Real cross-version encrypted traffic has not been tested.
 
+The consolidated workflow for `90785bc` is [48378672604](https://github.com/jinnang233/Krypt04Mcg/actions/runs/48378672604). Linux groups 0, 2 and 3 finished with build failures. The latest Linux reproducibility check passed in group 0. Group 1 and the Windows job were still running when progress was saved.
+
+The available annotations show `GuiGraphicsExtractor` missing in Fabric 1.21.9, 1.21.10 and 1.21.11, and `Identifier` missing in 1.21.9 and 1.21.10. GitHub only exposes the first compiler errors for each group through the checks API. The cloud network blocks the signed job log download, and the public job page requires sign-in to view logs. The user was asked for the existing run's log ZIP. First check the current run and available logs, then group the confirmed errors before editing. Start with the GUI rendering and resource identifier API differences, and use the full logs to identify dependency, networking, and loader failures. Reuse the existing transport and preserve packet bytes. Avoid starting a run just to collect errors.
+
+Local checks verified the scheduling of all 53 targets with a simulated failure, workflow shell syntax, and release artifact selection with fixture JARs. Full local Gradle builds still stop at Fabric Maven because of the cloud proxy. The implementation is pushed to `origin/v2` at `90785bc`. This handoff is a local documentation commit so it cannot trigger CI. There were no other local changes when the handoff was saved.
+
 Signed release metadata and VirusTotal select the two runtime JARs for the newest Minecraft target. The release workflow still packages and signs JARs for every target. The broad matrix must pass before creating a release.
 
 ## Reproducible JARs
