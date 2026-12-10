@@ -1,6 +1,10 @@
 package dev.krypt04mcg.chat;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonDeserializationContext;
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonElement;
+import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.reflect.TypeToken;
 import dev.krypt04mcg.util.JsonSupport;
 import dev.krypt04mcg.util.SensitiveFileStore;
@@ -166,11 +170,27 @@ public final class ChatConversationStore {
         }
     }
 
+    // Minecraft 1.19.1 and 1.19.2 ship Gson 2.8.9, which cannot populate record fields.
+    @JsonAdapter(EntryDeserializer.class)
     public record Entry(String target, String message, boolean outgoing, Instant createdAt, boolean group, String author) {
         private boolean isValid() {
             return target != null && !target.isBlank()
                     && message != null && !message.isBlank()
                     && createdAt != null;
+        }
+    }
+
+    private static final class EntryDeserializer implements JsonDeserializer<Entry> {
+        @Override
+        public Entry deserialize(JsonElement json, Type type, JsonDeserializationContext context) {
+            var fields = json.getAsJsonObject();
+            return new Entry(
+                    context.deserialize(fields.get("target"), String.class),
+                    context.deserialize(fields.get("message"), String.class),
+                    Boolean.TRUE.equals(context.deserialize(fields.get("outgoing"), Boolean.class)),
+                    context.deserialize(fields.get("createdAt"), Instant.class),
+                    Boolean.TRUE.equals(context.deserialize(fields.get("group"), Boolean.class)),
+                    context.deserialize(fields.get("author"), String.class));
         }
     }
 }
