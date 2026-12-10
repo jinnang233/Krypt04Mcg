@@ -15,9 +15,10 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+//? if <1.20.6
+/*import net.neoforged.fml.loading.FMLEnvironment;*/
 //? if <1.20.5 {
-/*import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.neoforge.client.ConfigScreenHandler.ConfigScreenFactory;
+/*import net.neoforged.neoforge.client.ConfigScreenHandler.ConfigScreenFactory;
 import net.neoforged.neoforge.client.event.RegisterGuiOverlaysEvent;
 import net.neoforged.neoforge.event.TickEvent;
 *///?} else {
@@ -28,8 +29,12 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 //?}
 //? if =1.20.1 {
 /*import io.netty.buffer.Unpooled;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket;
+*///?} else if <1.20.4 {
+/*import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+*///?}
+//? if <1.20.4 {
+/*import net.minecraft.network.FriendlyByteBuf;
 import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.neoforged.neoforge.network.NetworkEvent;
@@ -54,7 +59,7 @@ import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.Objects;
 
-//? if <1.20.5 {
+//? if <1.20.6 {
 /*@Mod(Krypt04McgMod.MOD_ID)
 *///?} else
 @Mod(value = Krypt04McgMod.MOD_ID, dist = Dist.CLIENT)
@@ -62,24 +67,24 @@ public final class Krypt04McgMod {
     public static final String MOD_ID = Krypt04McgClient.MOD_ID;
     static final String CLOTH_CONFIG_MOD_ID = "cloth_config";
     private Krypt04McgClient chatClient;
-    //? if =1.20.1 {
+    //? if <1.20.4 {
     /*private EventNetworkChannel fragmentChannel;
     private EventNetworkChannel keyChannel;
     *///?}
 
-    //? if =1.20.1 {
+    //? if <1.20.4 {
     /*public Krypt04McgMod() {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         ModContainer container = ModLoadingContext.get().getActiveContainer();
     *///?} else
     public Krypt04McgMod(IEventBus modBus, ModContainer container) {
-        //? if <1.20.5 {
+        //? if <1.20.6 {
         /*if (FMLEnvironment.dist != Dist.CLIENT) {
             return;
         }
         *///?}
         chatClient = new Krypt04McgClient();
-        //? if =1.20.1 {
+        //? if <1.20.4 {
         /*fragmentChannel = legacyChannel(ChatFragmentPayload.CHANNEL, ChatFragmentPayload::read, chatClient::receivePayload);
         keyChannel = legacyChannel(PublicKeyPayload.CHANNEL, PublicKeyPayload::read, chatClient::receivePayload);
         *///?} else if <1.20.5 {
@@ -159,7 +164,7 @@ public final class Krypt04McgMod {
             chatClient.initialize(client, client.gameDirectory.toPath().resolve("config").resolve("krypt04mcg-v2"),
                     hasClothConfig(), channel -> {
                         var connection = client.getConnection();
-                        //? if =1.20.1 {
+                        //? if <1.20.4 {
                         /*return connection != null && (ChatFragmentPayload.CHANNEL.equals(channel) ? fragmentChannel : keyChannel)
                                 .isRemotePresent(connection.getConnection());
                         *///?} else if <1.20.5 {
@@ -170,6 +175,9 @@ public final class Krypt04McgMod {
                     //? if =1.20.1 {
                     /*payload -> sendLegacy(ChatFragmentPayload.CHANNEL, payload::write),
                     payload -> sendLegacy(PublicKeyPayload.CHANNEL, payload::write));
+                    *///?} else if <1.20.4 {
+                    /*payload -> client.getConnection().send(new ServerboundCustomPayloadPacket(payload)),
+                    payload -> client.getConnection().send(new ServerboundCustomPayloadPacket(payload)));
                     *///?} else if <1.20.5 {
                     /*payload -> PacketDistributor.SERVER.noArg().send(payload),
                     payload -> PacketDistributor.SERVER.noArg().send(payload));
@@ -181,21 +189,29 @@ public final class Krypt04McgMod {
         chatClient.tick();
     }
 
-    //? if =1.20.1 {
+    //? if <1.20.4 {
     /*private static <T> EventNetworkChannel legacyChannel(Identifier id, Function<FriendlyByteBuf, T> read,
                                                            Consumer<T> receive) {
         var acceptsVersion = NetworkRegistry.acceptMissingOr("1");
         var channel = NetworkRegistry.newEventChannel(id, () -> "1", acceptsVersion, acceptsVersion);
+        //? if =1.20.1
         channel.addListener((NetworkEvent.ClientCustomPayloadEvent event) -> {
+        //? if >1.20.1
+        //channel.addListener((NetworkEvent.ServerCustomPayloadEvent event) -> {
             var payload = read.apply(event.getPayload());
+            //? if =1.20.1
             var context = event.getSource().get();
+            //? if >1.20.1
+            //var context = event.getSource();
             context.enqueueWork(() -> receive.accept(payload));
             context.setPacketHandled(true);
         });
         return channel;
     }
+    *///?}
 
-    private static void sendLegacy(Identifier channel, Consumer<FriendlyByteBuf> write) {
+    //? if =1.20.1 {
+    /*private static void sendLegacy(Identifier channel, Consumer<FriendlyByteBuf> write) {
         var connection = Minecraft.getInstance().getConnection();
         if (connection == null) throw new IllegalStateException("Not connected");
         var buffer = new FriendlyByteBuf(Unpooled.buffer());

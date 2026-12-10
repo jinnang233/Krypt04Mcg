@@ -1,0 +1,14 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { url = 'https://maven.neoforged.net/releases' }
+    }
+    def target = new Properties()
+    file("${providers.gradleProperty('k04mRepository').get()}/gradle/minecraft/${providers.gradleProperty('k04mMinecraft').get()}.properties")
+            .withReader('UTF-8') { target.load(it) }
+    plugins {
+        id 'net.neoforged.gradle.userdev' version target.userdev_version
+    }
+}
+
+rootProject.name = "krypt04mcg-${providers.gradleProperty('k04mMinecraft').get()}"

@@ -1,0 +1,48 @@
+version = mod_version
+group = 'dev.krypt04mcg'
+base.archivesName = "krypt04mcg-neoforge-mc${minecraft_version}"
+java.toolchain.languageVersion = JavaLanguageVersion.of(java_version)
+
+sourceSets.main.resources.setSrcDirs(['src/main/resources', 'neoforge/src/main/resources'].collect {
+    new File(repositoryRoot, it)
+})
+sourceSets.test.java.setSrcDirs([new File(repositoryRoot, 'src/test/java')])
+sourceSets.test.resources.setSrcDirs([new File(repositoryRoot, 'src/test/resources')])
+apply from: new File(repositoryRoot, 'gradle/third-party-notices.gradle')
+
+repositories {
+    maven { url = 'https://maven.shedaniel.me/' }
+    maven { url = 'https://maven.architectury.dev/' }
+    mavenCentral()
+}
+
+ext.bouncyCastleArtifacts = ['bcprov', 'bcutil', 'bcpg', 'bcmls'].collect {
+    "org.bouncycastle:${it}-jdk18on:${bouncycastle_version}"
+}
+def clothConfig = "me.shedaniel.cloth:cloth-config-${findProperty('neo_cloth_classifier') ?: 'neoforge'}:${cloth_config_version}"
+dependencies {
+    compileOnly clothConfig
+    testImplementation platform("org.junit:junit-bom:${junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation clothConfig
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach { options.release = java_version }
+def legacyForge = minecraft_version == '1.20.1'
+def legacyMetadata = minecraft_version in ['1.20.1', '1.20.2', '1.20.3', '1.20.4']
+processResources {
+    def metadata = [
+        mod_version: mod_version,
+        minecraft: neo_minecraft_range,
+        loader_id: legacyForge ? 'forge' : 'neoforge',
+        loader_version: neo_min_version,
+        dependency_type: legacyMetadata ? 'mandatory=true' : 'type="required"'
+    ]
+    inputs.properties(metadata)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(metadata)
+        if (legacyMetadata) name = 'mods.toml'
+    }
+}
+test { useJUnitPlatform() }

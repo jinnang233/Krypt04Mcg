@@ -1,8 +1,8 @@
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 
-def licenses = rootProject.file('THIRD_PARTY')
-def fabricProperties = rootProject.file('fabric/gradle.properties')
-def targetProperties = rootProject.file("gradle/minecraft/${minecraft_version}.properties")
+def licenses = new File(repositoryRoot, 'THIRD_PARTY')
+def fabricProperties = new File(repositoryRoot, 'fabric/gradle.properties')
+def targetProperties = new File(repositoryRoot, "gradle/minecraft/${minecraft_version}.properties")
 def noticeDirectory = layout.buildDirectory.dir('generated/third-party-notices')
 
 def generateThirdPartyNotices = tasks.register('generateThirdPartyNotices') {

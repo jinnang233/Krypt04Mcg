@@ -32,7 +32,8 @@ stonecutter {
             val dependencies = java.util.Properties()
             file.reader(Charsets.UTF_8).use { dependencies.load(it) }
             if (dependencies.containsKey("neo_version")) {
-                version("neoforge-$minecraft", minecraft).buildscript("neoforge/build.gradle")
+                val script = if (dependencies.containsKey("userdev_version")) "userdev.gradle" else "build.gradle"
+                version("neoforge-$minecraft", minecraft).buildscript("neoforge/$script")
             }
         }
         vcsVersion.set("fabric-26.4")

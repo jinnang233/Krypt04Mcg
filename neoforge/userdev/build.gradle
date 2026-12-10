@@ -1,0 +1,30 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.gradle.userdev'
+}
+
+ext.repositoryRoot = file(providers.gradleProperty('k04mRepository').get())
+ext.minecraft_version = providers.gradleProperty('k04mMinecraft').get()
+ext.loader = 'neoforge'
+layout.buildDirectory = layout.projectDirectory.dir('..')
+apply from: new File(repositoryRoot, 'gradle/minecraft-properties.gradle')
+apply from: new File(repositoryRoot, 'neoforge/common.gradle')
+
+sourceSets.main.java.setSrcDirs(providers.gradleProperty('k04mClientSources').get().tokenize(File.pathSeparator))
+sourceSets.test.java.srcDir(new File(repositoryRoot, 'neoforge/src/test/java'))
+
+dependencies {
+    implementation "net.neoforged:neoforge:${neo_version}"
+    bouncyCastleArtifacts.each {
+        implementation it
+        jarJar it
+    }
+}
+
+// Publish only the JarJar output in build/libs.
+tasks.named('jar') { destinationDirectory = layout.buildDirectory.dir('unbundled') }
+tasks.named('jarJar') { archiveClassifier = '' }
+
+runs {
+    client { modSource sourceSets.main }
+}

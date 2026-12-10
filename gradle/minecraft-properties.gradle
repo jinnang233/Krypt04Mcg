@@ -1,0 +1,12 @@
+def loaderProperties = new Properties()
+new File(repositoryRoot, "${loader}/gradle.properties").withReader('UTF-8') {
+    loaderProperties.load(it)
+}
+def targetProperties = new Properties()
+new File(repositoryRoot, "gradle/minecraft/${minecraft_version}.properties").withReader('UTF-8') {
+    targetProperties.load(it)
+}
+loaderProperties.each { key, value -> ext.set(key, value) }
+targetProperties.each { key, value -> ext.set(key, value) }
+ext.obfuscated_minecraft = minecraft_version.startsWith('1.')
+ext.java_version = obfuscated_minecraft ? 21 : 25

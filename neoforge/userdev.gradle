@@ -1,0 +1,53 @@
+plugins {
+    id 'base'
+    id 'java-base'
+}
+
+apply from: rootProject.file('gradle/minecraft-target.gradle')
+
+def clientSources = sourceSets.create('main').java
+clientSources.setSrcDirs([rootProject.file('src/main/java'), 'common/src/main/java', 'neoforge/src/main/java'])
+
+def userdevDirectory = layout.buildDirectory.dir('userdev')
+def wrapperJar = 'gradle-wrapper.jar'
+def prepareUserdev = tasks.register('prepareUserdev', Copy) {
+    into(userdevDirectory)
+    from(rootProject.file('neoforge/userdev')) {
+        filesMatching('gradle-wrapper.properties') {
+            filter { line ->
+                line.replace('@GRADLE_VERSION@', userdev_gradle_version)
+                        .replace('@GRADLE_SHA256@', userdev_gradle_sha256)
+            }
+        }
+    }
+    from(rootProject.file("gradle/wrapper/$wrapperJar"))
+}
+
+// Use the pinned Gradle version for each historical UserDev release.
+['assemble', 'check', 'build', 'test', 'runClient'].each { lifecycle ->
+    def userdevTask = tasks.register("userdev${lifecycle.capitalize()}", JavaExec) {
+        dependsOn(prepareUserdev, clientSources)
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(java_version) }
+        classpath(userdevDirectory.map { it.file(wrapperJar) })
+        mainClass = 'org.gradle.wrapper.GradleWrapperMain'
+
+        doFirst {
+            def javaHome = javaLauncher.get().metadata.installationPath.asFile
+            workingDir(userdevDirectory.get().asFile)
+            environment('JAVA_HOME', javaHome.absolutePath)
+            args lifecycle, '--console=plain', "--max-workers=${gradle.startParameter.maxWorkerCount}",
+                    "-Dorg.gradle.java.home=${javaHome.absolutePath}",
+                    "-Pk04mRepository=${rootProject.projectDir.absolutePath}",
+                    "-Pk04mMinecraft=${minecraft_version}",
+                    "-Pk04mClientSources=${clientSources.sourceDirectories.asPath}"
+        }
+    }
+    if (lifecycle in ['test', 'runClient']) {
+        tasks.register(lifecycle) { dependsOn(userdevTask) }
+    } else {
+        tasks.named(lifecycle) {
+            // The nested build already runs the corresponding lifecycle tasks.
+            setDependsOn([userdevTask])
+        }
+    }
+}

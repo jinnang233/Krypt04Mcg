@@ -1,15 +1,7 @@
-def loaderProperties = new Properties()
-def loaderFile = rootProject.file("${name.split('-', 2)[0]}/gradle.properties")
-loaderFile.withReader('UTF-8') { loaderProperties.load(it) }
-
-def targetProperties = new Properties()
-def targetFile = rootProject.file("gradle/minecraft/${stonecutter.current.version}.properties")
-targetFile.withReader('UTF-8') { targetProperties.load(it) }
-loaderProperties.each { key, value -> ext.set(key, value) }
-targetProperties.each { key, value -> ext.set(key, value) }
+ext.repositoryRoot = rootProject.projectDir
+ext.loader = name.split('-', 2)[0]
 ext.minecraft_version = stonecutter.current.version
-ext.obfuscated_minecraft = minecraft_version.startsWith('1.')
-ext.java_version = obfuscated_minecraft ? 21 : 25
+apply from: rootProject.file('gradle/minecraft-properties.gradle')
 
 // Mojang renamed these symbols independently of the rendering and networking signatures.
 if (obfuscated_minecraft) {
