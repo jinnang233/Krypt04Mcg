@@ -10,3 +10,35 @@ targetProperties.each { key, value -> ext.set(key, value) }
 ext.minecraft_version = stonecutter.current.version
 ext.obfuscated_minecraft = minecraft_version.startsWith('1.')
 ext.java_version = obfuscated_minecraft ? 21 : 25
+
+// Mojang renamed these symbols independently of the rendering and networking signatures.
+if (obfuscated_minecraft) {
+    stonecutter.replacements.string(true) {
+        if (stonecutter.eval(minecraft_version, '<1.20')) {
+            replace('net.minecraft.client.gui.GuiGraphicsExtractor', 'com.mojang.blaze3d.vertex.PoseStack')
+            replace('GuiGraphicsExtractor', 'PoseStack')
+            replace('graphics.fill(', 'GuiComponent.fill(graphics, ')
+            replace('graphics.text(', 'drawLegacyText(graphics, ')
+        } else {
+            replace('GuiGraphicsExtractor', 'GuiGraphics')
+            replace('graphics.text(', 'graphics.drawString(')
+        }
+    }
+    if (stonecutter.eval(minecraft_version, '<1.21.11')) {
+        stonecutter.replacements.string(true) {
+            replace('Identifier', 'ResourceLocation')
+        }
+    }
+}
+
+// NeoForge's 1.20.1 distribution still uses the Forge API packages.
+if (name == 'neoforge-1.20.1') {
+    stonecutter.replacements.string(true) {
+        replace('net.neoforged.neoforge.common.NeoForge', 'net.minecraftforge.common.MinecraftForge')
+        replace('NeoForge.EVENT_BUS', 'MinecraftForge.EVENT_BUS')
+        replace('net.neoforged.neoforge.', 'net.minecraftforge.')
+        replace('net.neoforged.bus.api.', 'net.minecraftforge.eventbus.api.')
+        replace('net.neoforged.fml.', 'net.minecraftforge.fml.')
+        replace('net.neoforged.api.distmarker.', 'net.minecraftforge.api.distmarker.')
+    }
+}

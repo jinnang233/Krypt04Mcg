@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "dev.krypt04mcg.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["LegacyChatListenerMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -13,6 +13,7 @@
   },
   "license": "Unlicense",
   "environment": "client",
+  "mixins": ["krypt04mcg.legacy-chat.mixins.json"],
   "entrypoints": {
     "preLaunch": [
       "dev.krypt04mcg.prelaunch.BouncyCastleClasspathBootstrap"
@@ -28,7 +29,7 @@
     "fabricloader": ">=0.19.2",
     "minecraft": "${minecraft}",
     "java": ">=${java}",
-    "fabric-api": "*"
+    "${fabric_api_id}": "*"
   },
   "suggests": {
     "cloth-config": "*",

@@ -33,6 +33,9 @@ public final class ClientMessages {
             String command = "/k04m key accept " + sender;
             Component suggestion = Component.literal(command + " <fingerprint>").withStyle(style -> style
                     .withColor(ChatFormatting.AQUA)
+                    //? if <1.21.5 {
+                    /*.withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command + " ")));
+                    *///?} else
                     .withClickEvent(new ClickEvent.SuggestCommand(command + " ")));
             system(Component.translatable("text.krypt04mcg.chat.key_share_offer",
                     sender, copyable((String) arguments[1])).append(" ").append(suggestion));
@@ -44,6 +47,9 @@ public final class ClientMessages {
             message.append(" ").append(Component.literal(command).withStyle(style -> style
                     .withColor(ChatFormatting.AQUA)
                     .withUnderlined(true)
+                    //? if <1.21.5 {
+                    /*.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))));
+                    *///?} else
                     .withClickEvent(new ClickEvent.RunCommand(command))));
         }
         system(message);
@@ -57,6 +63,9 @@ public final class ClientMessages {
         return Component.literal(value).withStyle(style -> style
                 .withColor(ChatFormatting.AQUA)
                 .withUnderlined(true)
+                //? if <1.21.5 {
+                /*.withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, value)));
+                *///?} else
                 .withClickEvent(new ClickEvent.CopyToClipboard(value)));
     }
 
@@ -75,7 +84,9 @@ public final class ClientMessages {
     }
 
     public static void addSystemMessage(Minecraft client, Component message) {
-        //? if <26.2 {
+        //? if <26.1 {
+        /*client.gui.getChat().addMessage(message);
+        *///?} else if <26.2 {
         /*client.gui.getChat().addClientSystemMessage(message);
         *///?} else
         client.gui.hud.getChat().addClientSystemMessage(message);
@@ -88,6 +99,9 @@ public final class ClientMessages {
         Component link = Component.literal(update.releasePageUrl()).withStyle(style -> style
                 .withColor(ChatFormatting.AQUA)
                 .withUnderlined(true)
+                //? if <1.21.5 {
+                /*.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, update.releasePageUrl())));
+                *///?} else
                 .withClickEvent(new ClickEvent.OpenUrl(URI.create(update.releasePageUrl()))));
         addSystemMessage(client, Component.empty()
                 .append(Component.literal(messagePrefixWithSpace()).withStyle(ChatFormatting.RED, ChatFormatting.BOLD))

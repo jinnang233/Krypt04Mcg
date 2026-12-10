@@ -1,6 +1,7 @@
 package dev.krypt04mcg.config;
 
 import me.shedaniel.autoconfig.AutoConfig;
+//? if >=1.21.11
 import me.shedaniel.autoconfig.AutoConfigClient;
 import me.shedaniel.autoconfig.ConfigHolder;
 import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
@@ -37,6 +38,9 @@ final class ClothConfigBridge {
 
     static UnaryOperator<Screen> configScreenFactory() {
         load();
+        //? if <1.21.11 {
+        /*return parent -> AutoConfig.getConfigScreen(ClothKrypt04McgConfig.class, parent).get();
+        *///?} else
         return parent -> AutoConfigClient.getConfigScreen(ClothKrypt04McgConfig.class, parent).get();
     }
 

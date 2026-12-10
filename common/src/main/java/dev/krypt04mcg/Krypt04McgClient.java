@@ -15,7 +15,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,7 +35,8 @@ final class Krypt04McgClient {
     private boolean updateCheckStarted;
 
     void initialize(Minecraft client, Path base, boolean clothConfigInstalled,
-                    Predicate<CustomPacketPayload.Type<?>> canSend, Consumer<CustomPacketPayload> sendPayload) {
+                    Predicate<Identifier> canSend, Consumer<ChatFragmentPayload> sendChatFragment,
+                    Consumer<PublicKeyPayload> sendPublicKey) {
         config = OptionalClothConfig.loadOrDefault(clothConfigInstalled);
         ClientMessages.setMessagePrefix(config.messagePrefix);
         try {
@@ -44,15 +45,19 @@ final class Krypt04McgClient {
             chat = new ChatSendService(root, user.getName(), config, client::getConnection, line -> {
                 var connection = client.getConnection();
                 if (connection == null) throw new IllegalStateException("Not connected");
+                //? if <1.19.3 {
+                /*if (client.player == null) throw new IllegalStateException("Not connected");
+                client.player.chatSigned(line, null);
+                *///?} else
                 connection.sendChat(line);
             }, ClientMessages::showChatNotice, ClientMessages::showCopyableExport);
             chat.transport().setProgressListener(progress);
-            chat.transport().setRelay(() -> canSend.test(ChatFragmentPayload.TYPE), (target, line) ->
-                    sendPayload.accept(new ChatFragmentPayload(target, line, ChatFragmentPayload.VERSION)));
+            chat.transport().setRelay(() -> canSend.test(ChatFragmentPayload.CHANNEL), (target, line) ->
+                    sendChatFragment.accept(new ChatFragmentPayload(target, line, ChatFragmentPayload.VERSION)));
             chat.transport().setLargeRelay((target, line) ->
-                    sendPayload.accept(new ChatFragmentPayload(target, line, ChatFragmentPayload.CONTROL_VERSION)));
-            chat.setPublicKeyRelay(() -> canSend.test(PublicKeyPayload.TYPE), (target, line) ->
-                    sendPayload.accept(new PublicKeyPayload(target, line, PublicKeyPayload.VERSION)));
+                    sendChatFragment.accept(new ChatFragmentPayload(target, line, ChatFragmentPayload.CONTROL_VERSION)));
+            chat.setPublicKeyRelay(() -> canSend.test(PublicKeyPayload.CHANNEL), (target, line) ->
+                    sendPublicKey.accept(new PublicKeyPayload(target, line, PublicKeyPayload.VERSION)));
             hud = new TransferProgressHud(progress, config);
             OptionalClothConfig.registerSaveListener(clothConfigInstalled, transportKey -> {
                 ClientMessages.setMessagePrefix(config.messagePrefix);

@@ -4,6 +4,10 @@ import dev.krypt04mcg.chat.TransferProgressTracker;
 import dev.krypt04mcg.config.Krypt04McgConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+//? if <1.20
+/*import net.minecraft.client.gui.GuiComponent;*/
+//? if <1.20
+/*import static dev.krypt04mcg.client.LegacyText.drawLegacyText;*/
 import net.minecraft.client.resources.language.I18n;
 
 
@@ -35,7 +39,13 @@ public final class TransferProgressHud {
         *///?} else
         boolean guiHidden = client.gui.hud.isHidden();
         if (client.player == null || guiHidden) return;
+        //? if <1.20 {
+        /*int width = Math.min(220, client.getWindow().getGuiScaledWidth() - 16);
+        *///?} else
         int width = Math.min(220, graphics.guiWidth() - 16);
+        //? if <1.20 {
+        /*int availableRows = Math.min(4, (client.getWindow().getGuiScaledHeight() - 64) / 36);
+        *///?} else
         int availableRows = Math.min(4, (graphics.guiHeight() - 64) / 36);
         if (width < 100 || availableRows <= 0) return;
         var rows = new java.util.ArrayList<TransferProgressTracker.Update>();
@@ -45,6 +55,9 @@ public final class TransferProgressHud {
         if (config.showProgress) {
             rows.addAll(tracker.snapshot(TransferProgressTracker.Direction.SEND).stream().limit(2).toList());
         }
+        //? if <1.20 {
+        /*int x = client.getWindow().getGuiScaledWidth() - width - 8;
+        *///?} else
         int x = graphics.guiWidth() - width - 8;
         int y = 56;
         for (var row : rows.stream().limit(availableRows).toList()) {
@@ -57,6 +70,7 @@ public final class TransferProgressHud {
             graphics.fill(x + 6, y + 27, x + width - 6, y + 31, 0xFF344150);
             int filled = (int) ((long) (width - 12) * row.completed() / row.total());
             if (filled > 0) graphics.fill(x + 6, y + 27, x + 6 + filled, y + 31, color);
+            //? if >=26.1
             graphics.nextStratum();
             boolean receiving = row.direction() == TransferProgressTracker.Direction.RECEIVE;
             String titleKey = receiving ? "receive" : "send";

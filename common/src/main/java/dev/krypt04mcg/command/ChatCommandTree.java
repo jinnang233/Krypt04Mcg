@@ -30,6 +30,9 @@ final class ChatCommandTree<S> {
         return literal("k04m")
                 .requires(source -> chat.get() != null)
                 .then(literal("gui").executes(ctx -> {
+                    //? if <1.21.2 {
+                    /*Minecraft.getInstance().tell(openChatScreen);
+                    *///?} else
                     Minecraft.getInstance().schedule(openChatScreen);
                     return 1;
                 }))
