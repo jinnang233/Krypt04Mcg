@@ -2,6 +2,12 @@ name: Tests
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      full_matrix:
+        description: Build and test all supported Minecraft versions on Linux
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -10,15 +16,9 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
+        os: [ubuntu-latest]
+        shard: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.full_matrix && '[0,1,2,3]' || '[0]') }}
         include:
-          - os: ubuntu-latest
-            shard: 0
-          - os: ubuntu-latest
-            shard: 1
-          - os: ubuntu-latest
-            shard: 2
-          - os: ubuntu-latest
-            shard: 3
           - os: windows-latest
             shard: 0
     name: ${{ matrix.os }} (group ${{ matrix.shard }})
@@ -37,13 +37,14 @@ jobs:
         shell: bash
         env:
           SHARD: ${{ matrix.shard }}
+          FULL_MATRIX: ${{ github.event_name == 'workflow_dispatch' && inputs.full_matrix }}
         run: |
           set -euo pipefail
           mapfile -t versions < <(find gradle/minecraft -maxdepth 1 -name '*.properties' -printf '%f\n' |
             sed 's/\.properties$//' | sort -Vr)
           latest="${versions[0]}"
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
-          if [[ "$RUNNER_OS" == Windows ]]; then
+          if [[ "$FULL_MATRIX" != true || "$RUNNER_OS" == Windows ]]; then
             versions=("$latest")
           fi
 

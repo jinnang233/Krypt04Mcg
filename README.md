@@ -99,7 +99,7 @@ Client code shared by the two loaders lives in `common/src/main/java`. Loader-sp
 
 The NeoForge 1.20.2, 1.20.3 and 1.20.5 targets use NeoGradle UserDev. The root wrapper runs Stonecutter first and starts the pinned UserDev build with JDK 21. Use the same target commands, such as `./gradlew :neoforge-1.20.2:build`.
 
-CI tests the 29 stable Minecraft releases from 1.19.1 through 26.4 on Linux. NeoForge targets start at 1.20.1 and the earlier targets use Fabric. The registered targets are for compatibility testing. See [HANDOFF.md](HANDOFF.md) for the validated releases and work in progress.
+Pushes and pull requests build and test the latest supported Minecraft release on Linux and Windows. To test every supported version on Linux, run `gh workflow run test.yml --ref v2 -f full_matrix=true`. The full matrix covers 29 Minecraft releases from 1.19.1 through 26.4. NeoForge targets start at 1.20.1 and the earlier targets use Fabric. See [HANDOFF.md](HANDOFF.md) for the validated releases and work in progress.
 
 For byte-for-byte comparison with release builds, use Temurin 25.0.5+8 and the checked-in Gradle wrapper. The shared Gradle script generates the third-party notices before packaging, and the release workflow signs the resulting JARs as detached files. CI compares the SHA-256 hashes of the release JARs from two separate checkouts of the same commit on Linux, with the Gradle build cache disabled.
 

@@ -42,6 +42,8 @@ NeoForge 1.20.2, 1.20.3 and 1.20.5 now select the UserDev build in `neoforge/use
 
 The 1.20.2 and 1.20.3 adapters use the historical NeoForge event channel, its clientbound event and the vanilla common packet class. The 1.20.5 adapter uses the historical FML mod annotation and the existing client-side guard. The local combined Gradle run generated all three Stonecutter targets and launched each pinned Gradle distribution successfully. It stopped before compilation because the Cloud proxy denies NeoForge Maven and Gradle cannot resolve UserDev. The generated Java parsed successfully for all three targets. An isolated Gradle resource check verified the expanded mod metadata and third-party notices with both pinned Gradle versions. The single consolidated Tests run for `57c05f0` passed all 53 Linux build and test targets, including NeoForge 1.20.2, 1.20.3 and 1.20.5. Both 26.4 Windows targets and the Linux 26.4 JAR reproducibility check passed. The 56 core tests also passed locally with Gson 2.8.9 and 2.14.0. Keep all three NeoForge targets. Live Minecraft startup and relay delivery on those three versions remain unverified. [Tests run 48518291178](https://github.com/jinnang233/Krypt04Mcg/actions/runs/48518291178)
 
+The Tests workflow defaults to the newest Minecraft version on Linux and Windows for pushes and pull requests. Manually dispatch it on `v2` with `full_matrix=true` to run the four Linux groups across the full version range. Windows still tests the newest version in this mode.
+
 Signed release metadata and VirusTotal select the two runtime JARs for the newest Minecraft target. The release workflow still packages and signs JARs for every target. The broad matrix must pass before creating a release.
 
 ## Reproducible JARs
