@@ -161,11 +161,12 @@ jobs:
             echo
             echo "## Verifying Downloads"
             echo
-            echo "Each JAR has a detached \`.sign\` signature. Verify it with the attached \`public_key.pem\`:"
+            echo "Each JAR and \`latest.json\` has a detached \`.sign\` signature. Use OpenSSL 3.5 or newer and the attached \`public_key.pem\`. Set \`FILE\` to the downloaded filename:"
             echo
             echo '```bash'
-            echo 'openssl dgst -sha256 -verify public_key.pem \'
-            echo '  -signature <artifact>.jar.sign <artifact>.jar'
+            printf 'FILE=%s\n' "$FABRIC_JAR"
+            echo 'openssl pkeyutl -verify -rawin -pubin -inkey public_key.pem \'
+            echo '  -in "$FILE" -sigfile "$FILE.sign"'
             echo '```'
             echo
             echo "<details>"
