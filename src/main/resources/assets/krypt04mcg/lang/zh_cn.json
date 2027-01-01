@@ -33,7 +33,7 @@
   "text.krypt04mcg.chat.invite_operator": "只有游戏内邀请群组的创建者可以邀请玩家。",
   "text.krypt04mcg.chat.invite_already_group": "请先离开当前的 MLS 群组。",
   "text.krypt04mcg.chat.invite_expired": "没有来自 %s 的有效邀请。",
-  "text.krypt04mcg.chat.invite_contact": "当前 OpenPGP 配置下没有 %s 的证书。请先核验指纹，再用 /k04m key import 导入。",
+  "text.krypt04mcg.chat.invite_contact": "没有 %s 的证书。请先核验指纹，再用 /k04m key import 导入。",
   "text.krypt04mcg.chat.invite_sent": "给 %s 的 MLS 邀请已排队。",
   "text.krypt04mcg.chat.invite_received": "收到 %s 的 MLS 邀请。",
   "text.krypt04mcg.chat.invite_accepted": "已接受 %s 的邀请。",
@@ -63,6 +63,6 @@
   "text.autoconfig.krypt04mcg-v2.option.showSentPlaintext": "显示发送消息的明文",
   "text.autoconfig.krypt04mcg-v2.title": "Krypt04Mcg",
   "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "混淆密钥（64 位十六进制，留空使用公开默认密钥）",
-  "text.autoconfig.krypt04mcg-v2.option.openPgpAlgorithm": "OpenPGP 算法",
+  "text.autoconfig.krypt04mcg-v2.option.openPgpAlgorithm": "本地 OpenPGP 密钥算法",
   "text.autoconfig.krypt04mcg-v2.option.mlsAlgorithm": "MLS 密码套件"
 }

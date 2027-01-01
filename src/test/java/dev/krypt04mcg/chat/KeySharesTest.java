@@ -39,7 +39,7 @@ class KeySharesTest {
 
         receiver.accept("alice", fingerprint, false);
         assertTrue(bob.hasContact("Alice"));
-        Path pin = root.resolve("bob/contacts/alice.asc");
+        Path pin = root.resolve("bob/contacts/pinned/alice.asc");
         byte[] original = Files.readAllBytes(pin);
 
         clock.addAndGet(Duration.ofSeconds(1).toNanos());

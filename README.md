@@ -9,11 +9,13 @@ This release has not been independently audited. The server and players can obse
 
 ## Direct chat
 
-OpenPGP uses RFC 9980 with v6 keys. Selectable profiles pair a post-quantum or post-quantum hybrid signature (`ML-DSA-65 + Ed25519`, `ML-DSA-87 + Ed448`, or `SLH-DSA-SHAKE-128s`) with a post-quantum hybrid KEM (`ML-KEM-768 + X25519` or `ML-KEM-1024 + X448`), defaulting to `ML-DSA-65 + Ed25519` and `ML-KEM-768 + X25519`. Direct chat requires AES-256-OCB in SEIPDv2, the configured hybrid KEM for every recipient in the envelope, and a valid matching signature. Upgrading from the earlier v2 build or switching algorithms requires exporting a matching certificate and exchanging verified fingerprints again. The previous `secret.asc` and per-profile `secret-pq*.asc` files stay in place.
+OpenPGP uses RFC 9980 with v6 keys. Selectable profiles pair a post-quantum or post-quantum hybrid signature (`ML-DSA-65 + Ed25519`, `ML-DSA-87 + Ed448`, or `SLH-DSA-SHAKE-128s`) with a post-quantum hybrid KEM (`ML-KEM-768 + X25519` or `ML-KEM-1024 + X448`), defaulting to `ML-DSA-65 + Ed25519` and `ML-KEM-768 + X25519`. Each player chooses a local key profile. The sender signs with their own key and encrypts to the recipient’s pinned certificate. The receiver checks the sender’s signature against the pinned sender certificate and requires AES-256-OCB in SEIPDv2 with the local hybrid KEM for every recipient. Both clients must support mixed profiles to use different settings.
+
+Switching your profile selects a separate local secret. Share your new certificate and have contacts verify its fingerprint before replacing your pin. Your own contact list stays available. New pins live in `contacts/pinned/<player>.asc`. A single older pin for a player still works. If multiple legacy files exist for that name, verify the intended fingerprint and explicitly re-import the certificate. This takes precedence over all older copies. When manually removing a pin, remove any older copies for the player too. The previous `secret.asc` and per-profile `secret-pq*.asc` files stay in place.
 
 ### Share certificates in-game
 
-Both players need a v2 client with certificate sharing, the same OpenPGP profile, and a server relaying `krypt04mcg:public_key` such as Krypt04Mcg-plugin 1.9.0.
+Both players need a v2 client with certificate sharing and a server relaying `krypt04mcg:public_key` such as Krypt04Mcg-plugin 1.9.0.
 
 1. Run `/k04m key share <MinecraftName>` to send your public certificate to an online player. Each player shares their own certificate.
 2. The recipient sees the sender and a clickable fingerprint. Compare the full fingerprint through an independently trusted channel. The offer expires after two minutes.
@@ -35,7 +37,7 @@ Groups use Bouncy Castle 1.87's draft post-quantum or post-quantum hybrid MLS su
 
 ### In-game invitations
 
-On a server with the Krypt04Mcg chat relay, update all clients and create a fresh group. The operator and each invitee first import and verify each other's OpenPGP fingerprints. Use matching OpenPGP profiles, MLS suites and transport keys. Keep members connected during membership changes.
+On a server with the Krypt04Mcg chat relay, update all clients and create a fresh group. The operator and each invitee first import and verify each other's OpenPGP fingerprints. Use matching MLS suites and transport keys. Keep members connected during membership changes.
 
 1. The operator runs `/k04m mls create` and then `/k04m mls invite <player>`.
 2. The player clicks the accept command in the invitation or runs `/k04m mls accept <operator>`. Invitations expire after five minutes. The KeyPackage, Welcome and updates for existing members are exchanged automatically.
@@ -43,7 +45,7 @@ On a server with the Krypt04Mcg chat relay, update all clients and create a fres
 
 The chat HUD and chat panel show the player name bound to the verified member who signed the message. The author is taken from the current MLS group tree, so relay forwarding does not change the displayed name.
 
-On a relay-enabled connection, group messages are sent to the current members over Custom Payload. If the channel is unavailable, they use ordinary chat. Manual file groups continue to use ordinary chat. If `invite` reports that the relay channel was not advertised, verify that the server is running the Krypt04Mcg relay plugin and reconnect. If it reports a missing certificate, import the invitee's verified certificate using the currently selected OpenPGP profile. The invitee must also pin the operator before an invitation can be displayed.
+On a relay-enabled connection, group messages are sent to the current members over Custom Payload. If the channel is unavailable, they use ordinary chat. Manual file groups continue to use ordinary chat. If `invite` reports that the relay channel was not advertised, verify that the server is running the Krypt04Mcg relay plugin and reconnect. If it reports a missing certificate, import the invitee's verified certificate. The invitee must also pin the operator before an invitation can be displayed.
 
 Relay submission has no delivery receipt. Wait for the members to see the update before sending. A client that missed an update may need to leave and be re-invited after the operator removes its stale leaf. Disconnect or restart clears local group state.
 
@@ -64,9 +66,9 @@ Disconnecting, restarting or running `/k04m mls leave` clears MLS state. Since t
 Direct OpenPGP chat uses the existing `krypt04mcg:chat_fragment` relay channel when the server advertises it to the client. A compatible relay plugin must forward the payload to an online recipient subscribed to that channel. When the channel is unavailable at enqueue time, the whole message uses ordinary chat. A relay failure during a batch does not retry it over public chat. The send HUD reports local submission; the relay does not acknowledge delivery. External Provider messages use ordinary chat. In-game MLS enrollment and eligible group messages use the same relay channel with larger fragments.
 
 
-Optional Cloth Config exposes a v2 settings screen for selecting the post-quantum / post-quantum hybrid OpenPGP profile and MLS cipher suite, as well as transport and UI options. Its obfuscation-key field accepts 64 hex digits for 32 bytes of key material. Use the same key and algorithm settings on every participating client. Empty selects the published built-in key. Use an independently generated random key if you choose a custom key. The field is stored in local configuration, so handle that file accordingly.
+Optional Cloth Config exposes a v2 settings screen for selecting the post-quantum / post-quantum hybrid OpenPGP profile and MLS cipher suite, as well as transport and UI options. Its obfuscation-key field accepts 64 hex digits for 32 bytes of key material. Use the same obfuscation key on every participating client. Empty selects the published built-in key. Use an independently generated random key if you choose a custom key. The field is stored in local configuration, so handle that file accordingly.
 
-Messages are limited to 4,096 UTF-8 bytes for the built-in chat commands. The transport accepts up to 12 KiB including the outer envelope. Ordinary chat sends one fragment every 1.05 seconds. Custom Payload submits the bounded batch without an inter-fragment delay once it reaches the front of the queue. Server relay quotas still apply. The transport caps outgoing work, first-fragment lifetime, and simultaneous reassemblies per sender and globally. Reassembly is source-bound. Plain chat remains visible and matching a fragment's shape is insufficient to invoke a Provider.
+Built-in chat commands accept at most 4,096 UTF-8 bytes. The local signature and recipient KEM can reduce the available space for direct messages. The transport accepts up to 12 KiB including the outer envelope. Ordinary chat sends one fragment every 1.05 seconds. Custom Payload submits the bounded batch without an inter-fragment delay once it reaches the front of the queue. Server relay quotas still apply. The transport caps outgoing work, first-fragment lifetime, and simultaneous reassemblies per sender and globally. Reassembly is source-bound. Plain chat remains visible and matching a fragment's shape is insufficient to invoke a Provider.
 
 ## Provider API
 

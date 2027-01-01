@@ -10,8 +10,9 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 public final class FragmentService {
-    // 32 hex digits for the ID, then two two-digit fields and Base64URL data.
-    private static final int HEADER_LENGTH = 39;
+    private final int maxLineLength;
+    private final int maxFragments;
+    private final int width;
     private final Pattern linePattern;
     private final int chunk;
     private final int maxPacketBytes;
@@ -21,9 +22,20 @@ public final class FragmentService {
     }
 
     public FragmentService(int maxLineLength, int maxPacketBytes) {
-        this.chunk = maxLineLength - HEADER_LENGTH;
+        this(maxLineLength, maxPacketBytes, ChatTransferLimits.MAX_FRAGMENTS);
+    }
+
+    FragmentService(int maxLineLength, int maxPacketBytes, int maxFragments) {
+        this.maxLineLength = maxLineLength;
+        this.maxFragments = maxFragments;
+        this.width = ChatTransferLimits.fieldWidth(maxFragments);
+        int header = ChatTransferLimits.headerLength(maxFragments);
+        if (maxLineLength <= header) throw new IllegalArgumentException("No room for fragment data");
+        this.chunk = maxLineLength - header;
         this.maxPacketBytes = maxPacketBytes;
-        linePattern = Pattern.compile("([0-9a-f]{32}) ([0-9]{2}) ([0-9]{2}) ([A-Za-z0-9_-]{1," + chunk + "})");
+        String field = " ([0-9]{" + width + "})";
+        linePattern = Pattern.compile("([0-9a-f]{" + ChatTransferLimits.ID_LENGTH + "})"
+                + field + field + " ([A-Za-z0-9_-]+)");
     }
 
     public List<String> fragment(byte[] packet) {
@@ -34,7 +46,8 @@ public final class FragmentService {
         String id = HexFormat.of().toHexDigits(uuid.getMostSignificantBits())
                 + HexFormat.of().toHexDigits(uuid.getLeastSignificantBits());
         String encoded = Base64Url.encode(packet);
-        int total = (encoded.length() + chunk - 1) / chunk;
+        int total = Math.ceilDiv(encoded.length(), chunk);
+        if (total > maxFragments) throw new IllegalArgumentException("Too many fragments");
         List<String> lines = new ArrayList<>(total);
         for (int index = 0; index < total; index++) {
             int start = index * chunk;
@@ -45,18 +58,19 @@ public final class FragmentService {
     }
 
     public Fragment parse(String line) {
-        if (line == null || line.length() > chunk + HEADER_LENGTH) return null;
+        if (line == null || line.length() > maxLineLength) return null;
         var match = linePattern.matcher(line);
         if (!match.matches()) return null;
-        int index = Integer.parseInt(match.group(2));
-        int total = Integer.parseInt(match.group(3));
+        long index = Long.parseLong(match.group(2));
+        long total = Long.parseLong(match.group(3));
         String payload = match.group(4);
-        if (index >= total || total > ChatTransferLimits.MAX_FRAGMENTS
+        if (index >= total || total > maxFragments
                 || (index + 1 < total && payload.length() != chunk)) return null;
-        return new Fragment(match.group(1), index, total, payload);
+        return new Fragment(match.group(1), (int) index, (int) total, payload);
     }
 
-    private static String field(int number) {
-        return number < 10 ? "0" + number : Integer.toString(number);
+    private String field(int number) {
+        String digits = Integer.toString(number);
+        return "0".repeat(width - digits.length()) + digits;
     }
 }

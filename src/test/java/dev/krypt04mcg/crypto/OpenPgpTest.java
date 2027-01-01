@@ -185,7 +185,7 @@ class OpenPgpTest {
             assertEquals(text, bob.decrypt("Alice", packet));
         }
 
-        // Switching algorithm in config uses a separate key without overwriting secret-pq.asc or accepting mismatched peers.
+        // Switching algorithm in config uses a separate key without overwriting secret-pq.asc.
         var switchConfig = new dev.krypt04mcg.config.Krypt04McgConfig();
         Path sharedAccount = root.resolve("switched");
         var switched = new OpenPgp(sharedAccount, "Alice", switchConfig);
@@ -196,7 +196,8 @@ class OpenPgpTest {
         Files.copy(sharedAccount.resolve("public.asc"), sharedAccount.resolve("contact.asc"));
         switchConfig.openPgpAlgorithm = OpenPgp.Algorithm.DEFAULT;
         assertEquals(defaultFp, switched.exportKey());
-        assertThrows(java.io.IOException.class, () -> switched.importContact("Peer", level5Fp));
+        switched.importContact("Peer", level5Fp);
+        assertTrue(switched.hasContact("Peer"));
 
         switchConfig.openPgpAlgorithm = null;
         assertThrows(IllegalArgumentException.class, switched::exportKey);
@@ -267,39 +268,48 @@ class OpenPgpTest {
     }
 
     @Test
-    void isolatesContactsPerAlgorithmProfile() throws Exception {
-        var aliceConfig = new dev.krypt04mcg.config.Krypt04McgConfig();
-        var bobConfig = new dev.krypt04mcg.config.Krypt04McgConfig();
-        var alice = new OpenPgp(root.resolve("iso-alice"), "Alice", aliceConfig);
-        var bob = new OpenPgp(root.resolve("iso-bob"), "Bob", bobConfig);
+    void mixedProfilesUseThePinnedPeerForChatAndControl() throws Exception {
+        var config = new dev.krypt04mcg.config.Krypt04McgConfig();
+        var alice = new OpenPgp(root.resolve("alice"), "Alice", config);
+        var bob = new OpenPgp(root.resolve("bob"), "Bob", OpenPgp.Algorithm.MLDSA87_ED448_MLKEM1024_X448);
+        String aliceFp = alice.exportKey();
+        String bobFp = bob.exportKey();
+        Files.copy(root.resolve("bob/public.asc"), root.resolve("alice/contact.asc"));
+        alice.importContact("Bob", bobFp);
+        assertEquals(aliceFp, bob.sharedFingerprint(alice.publicCertificate()));
+        assertTrue(bob.importSharedContact("Alice", aliceFp, alice.publicCertificate(), false));
 
-        // Exchange keys under DEFAULT.
-        String aliceDefaultFp = alice.exportKey();
-        String bobDefaultFp = bob.exportKey();
-        Files.copy(root.resolve("iso-alice/public.asc"), root.resolve("iso-bob/contact.asc"));
-        Files.copy(root.resolve("iso-bob/public.asc"), root.resolve("iso-alice/contact.asc"));
-        alice.importContact("Bob", bobDefaultFp);
-        bob.importContact("Alice", aliceDefaultFp);
+        assertEquals("hello", bob.decrypt("Alice", alice.encrypt("Bob", "hello")));
+        assertEquals("reply", alice.decrypt("Bob", bob.encrypt("Alice", "reply")));
+        byte[] control = {1, 2, 3};
+        assertArrayEquals(control, bob.decryptControl("Alice", alice.encryptControl("Bob", control)));
+        assertArrayEquals(control, alice.decryptControl("Bob", bob.encryptControl("Alice", control)));
+
+        config.openPgpAlgorithm = OpenPgp.Algorithm.SLHDSA_SHAKE_128S_MLKEM768_X25519;
         assertEquals(java.util.List.of("bob"), alice.contacts());
+        var newFp = alice.exportKey();
+        assertFalse(bob.importSharedContact("Alice", newFp, alice.publicCertificate(), false));
+        assertNull(bob.decrypt("Alice", alice.encrypt("Bob", "untrusted")));
+        assertTrue(bob.importSharedContact("Alice", newFp, alice.publicCertificate(), true));
+        assertEquals("verified", bob.decrypt("Alice", alice.encrypt("Bob", "verified")));
+    }
 
-        // Switch to another profile: contacts list is isolated and importing does not overwrite DEFAULT.
-        aliceConfig.openPgpAlgorithm = OpenPgp.Algorithm.MLDSA87_ED448_MLKEM1024_X448;
-        bobConfig.openPgpAlgorithm = OpenPgp.Algorithm.MLDSA87_ED448_MLKEM1024_X448;
-        assertTrue(alice.contacts().isEmpty());
-        String aliceL5Fp = alice.exportKey();
-        String bobL5Fp = bob.exportKey();
-        Files.copy(root.resolve("iso-alice/public.asc"), root.resolve("iso-bob/contact.asc"),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        Files.copy(root.resolve("iso-bob/public.asc"), root.resolve("iso-alice/contact.asc"),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        alice.importContact("Bob", bobL5Fp);
-        bob.importContact("Alice", aliceL5Fp);
-        assertEquals("level 5", bob.decrypt("Alice", alice.encrypt("Bob", "level 5")));
-
-        // Switch back to DEFAULT: original contact still works without re-importing.
-        aliceConfig.openPgpAlgorithm = OpenPgp.Algorithm.DEFAULT;
-        bobConfig.openPgpAlgorithm = OpenPgp.Algorithm.DEFAULT;
+    @Test
+    void ambiguousLegacyPinsRequireExplicitReplacement() throws Exception {
+        var alice = new OpenPgp(root.resolve("alice"), "Alice");
+        var bob = new OpenPgp(root.resolve("bob"), "Bob");
+        var other = new OpenPgp(root.resolve("other"), "Bob", OpenPgp.Algorithm.MLDSA87_ED448_MLKEM1024_X448);
+        var fp = bob.exportKey();
+        other.exportKey();
+        Path dir = root.resolve("alice/contacts");
+        Path legacy = Files.createDirectories(dir.resolve("mldsa87_ed448_mlkem1024_x448"));
+        Files.copy(root.resolve("other/public.asc"), legacy.resolve("bob.asc"));
+        assertNotNull(alice.encrypt("Bob", "legacy"));
+        assertFalse(alice.importSharedContact("Bob", fp, bob.publicCertificate(), false));
+        Files.copy(root.resolve("bob/public.asc"), dir.resolve("bob.asc"));
+        assertThrows(java.io.IOException.class, () -> alice.encrypt("Bob", "ambiguous"));
+        assertTrue(alice.importSharedContact("Bob", fp, bob.publicCertificate(), true));
         assertEquals(java.util.List.of("bob"), alice.contacts());
-        assertEquals("back to default", bob.decrypt("Alice", alice.encrypt("Bob", "back to default")));
+        assertNotNull(alice.encrypt("Bob", "resolved"));
     }
 }
