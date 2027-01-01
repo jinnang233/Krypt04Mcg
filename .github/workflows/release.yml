@@ -36,7 +36,24 @@ jobs:
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       - name: Build and test clients
-        run: ./gradlew build --no-daemon
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Configure only one target at a time to bound Loom's memory usage.
+          for config in gradle/minecraft/*.properties; do
+            version="${config##*/}"
+            version="${version%.properties}"
+            for loader in fabric neoforge; do
+              if [[ "$loader" == neoforge ]] && ! grep -q '^neo_version=' "$config"; then
+                continue
+              fi
+              target="$loader-$version"
+              echo "::group::$target"
+              ./gradlew ":${target}:build" --configure-on-demand --no-daemon \
+                --max-workers=2 --console=plain -Dorg.gradle.jvmargs=-Xmx4G
+              echo "::endgroup::"
+            done
+          done
 
       - name: Collect release artifacts
         id: artifacts
