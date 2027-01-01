@@ -1,5 +1,6 @@
 package dev.krypt04mcg;
 
+import dev.krypt04mcg.api.LocalRelayBridge;
 import dev.krypt04mcg.chat.ChatSendService;
 import dev.krypt04mcg.chat.TransferProgressTracker;
 import dev.krypt04mcg.client.ClientMessages;
@@ -19,6 +20,7 @@ import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -33,6 +35,7 @@ final class Krypt04McgClient {
     private ChatSendService chat;
     private TransferProgressHud hud;
     private boolean updateCheckStarted;
+    private LocalRelayBridge bridge;
 
     void initialize(Minecraft client, Path base, boolean clothConfigInstalled,
                     Predicate<Identifier> canSend, Consumer<ChatFragmentPayload> sendChatFragment,
@@ -59,6 +62,14 @@ final class Krypt04McgClient {
             chat.setPublicKeyRelay(() -> canSend.test(PublicKeyPayload.CHANNEL), (target, line) ->
                     sendPublicKey.accept(new PublicKeyPayload(target, line, PublicKeyPayload.VERSION)));
             hud = new TransferProgressHud(progress, config);
+            String provider = System.getProperty("krypt04mcg.localRelayProvider");
+            if (provider != null) {
+                try {
+                    bridge = new LocalRelayBridge(chat.transport().api(), Integer.parseInt(provider));
+                } catch (IllegalArgumentException invalid) {
+                    LOGGER.warn("Invalid or unavailable local relay provider ID");
+                }
+            }
             OptionalClothConfig.registerSaveListener(clothConfigInstalled, transportKey -> {
                 ClientMessages.setMessagePrefix(config.messagePrefix);
                 chat.applyConfig(transportKey);
@@ -89,9 +100,27 @@ final class Krypt04McgClient {
         } catch (RuntimeException error) {
             ClientMessages.system(error.getMessage());
         }
+        if (bridge != null) {
+            try {
+                bridge.tick();
+            } catch (IOException failure) {
+                LOGGER.warn("Local relay bridge stopped", failure);
+                closeBridge();
+            }
+        }
+    }
+
+    private void closeBridge() {
+        if (bridge == null) return;
+        try {
+            bridge.close();
+        } catch (IOException failure) {
+            LOGGER.warn("Could not clean up local relay socket", failure);
+        }
     }
 
     void disconnect() {
+        closeBridge();
         if (chat != null) chat.disconnect();
         progress.clear();
     }
@@ -105,6 +134,13 @@ final class Krypt04McgClient {
         if (config.showDisclaimerWarning) {
             ClientMessages.addSystemMessage(client,
                     Component.translatable("text.krypt04mcg.warning.disclaimer").withStyle(ChatFormatting.GOLD));
+        }
+        if (bridge != null) {
+            try {
+                LOGGER.info("Local relay socket: {}", bridge.open());
+            } catch (IOException | RuntimeException failure) {
+                LOGGER.warn("Cannot open private local relay socket", failure);
+            }
         }
         runUpdateCheck(client, version, loader);
     }

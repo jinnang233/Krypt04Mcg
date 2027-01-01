@@ -73,7 +73,7 @@ public final class ChatTransport {
         incoming = new FragmentReassembler(clock);
         incomingRelay = new FragmentReassembler(clock, ChatTransferLimits.MAX_RELAY_PACKET_BYTES);
         outgoing = new FragmentSendQueue(connection, clock);
-        api = new Krypt04McgApi(this::send, openPgp, mls);
+        api = new Krypt04McgApi(this::send, openPgp, mls, this::sendProviderRelay);
         setKey(key);
     }
 
@@ -109,6 +109,14 @@ public final class ChatTransport {
         // Keep the first contact within the version-2 codec limit. Larger version-3 packets
         // are sent only after the invitee demonstrates support by accepting.
         send(MLS_CONTROL, message, line -> sendRelay(target, line), false);
+    }
+
+    private void sendProviderRelay(int provider, String recipient, byte[] message) throws GeneralSecurityException {
+        if (!validSender(recipient)) throw new IllegalArgumentException("Invalid relay recipient");
+        var lines = relayFragments.fragment(seal(provider, message, MAX_RELAY_MESSAGE_BYTES));
+        var submissions = new ArrayList<Runnable>(lines.size());
+        queueRelayLines(submissions, recipient, lines);
+        outgoing.enqueue(submissions, false);
     }
 
     void sendControls(Map<String, byte[]> messages) throws GeneralSecurityException {
@@ -249,9 +257,9 @@ public final class ChatTransport {
         int provider = Byte.toUnsignedInt(plain.get());
         if (provider == MLS_CONTROL) {
             if (route == Route.CHAT || controlReceiver == null) return;
-        } else if (route == Route.LARGE_RELAY
+        } else if (route == Route.LARGE_RELAY && provider < 16
                 && (provider != MLS_PROVIDER || plain.remaining() > MAX_MESSAGE_BYTES)) {
-            // The larger relay limit is for MLS control traffic only.
+            // Only MLS controls may exceed the chat limit among built-in providers.
             return;
         }
         byte[] protocol = new byte[plain.remaining()];
@@ -259,6 +267,8 @@ public final class ChatTransport {
         try {
             if (provider == MLS_CONTROL) {
                 controlReceiver.receive(sender, protocol);
+            } else if (route == Route.LARGE_RELAY && provider >= 16) {
+                api.receiveRelay(provider, sender, protocol);
             } else {
                 api.receive(provider, sender, protocol);
             }
