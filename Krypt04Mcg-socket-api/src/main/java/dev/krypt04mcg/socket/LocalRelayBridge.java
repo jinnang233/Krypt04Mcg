@@ -1,6 +1,6 @@
-package dev.krypt04mcg.api;
+package dev.krypt04mcg.socket;
 
-import dev.krypt04mcg.chat.ChatTransport;
+import dev.krypt04mcg.api.Krypt04McgApi;
 
 import java.io.IOException;
 import java.net.StandardProtocolFamily;
@@ -21,7 +21,7 @@ public final class LocalRelayBridge implements AutoCloseable {
     private final Krypt04McgApi api;
     private final int id;
     private final ArrayDeque<ByteBuffer> pending = new ArrayDeque<>();
-    private final ByteBuffer request = ByteBuffer.allocate(HEADER + 16 + ChatTransport.MAX_RELAY_MESSAGE_BYTES);
+    private final ByteBuffer request = ByteBuffer.allocate(HEADER + 16 + Krypt04McgApi.maxRelayMessageBytes());
     private Path directory;
     private ServerSocketChannel server;
     private SocketChannel client;
@@ -70,7 +70,7 @@ public final class LocalRelayBridge implements AutoCloseable {
             int nameLength = Byte.toUnsignedInt(request.get(0));
             int size = request.getInt(1);
             if (request.limit() == HEADER) {
-                if (nameLength < 1 || nameLength > 16 || size < 1 || size > ChatTransport.MAX_RELAY_MESSAGE_BYTES) {
+                if (nameLength < 1 || nameLength > 16 || size < 1 || size > Krypt04McgApi.maxRelayMessageBytes()) {
                     dropClient();
                     return;
                 }

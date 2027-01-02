@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "krypt04mcg_socket_api",
+  "version": "${version}",
+  "name": "Krypt04Mcg-socket-api",
+  "license": "Unlicense",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.krypt04mcg.socket.FabricSocketClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4",
+    "java": ">=25",
+    "fabric-api": "*",
+    "krypt04mcg": "*"
+  }
+}

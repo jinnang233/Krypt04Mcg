@@ -1,5 +1,7 @@
 package dev.krypt04mcg.api;
 
+import dev.krypt04mcg.chat.ChatTransport;
+
 import java.util.Objects;
 
 /** Access from the Minecraft client thread. A Provider receives untrusted protocol bytes. */
@@ -21,6 +23,16 @@ public final class Krypt04McgApi {
         this.sender = Objects.requireNonNull(sender);
         providers[1] = Objects.requireNonNull(openPgp);
         providers[2] = Objects.requireNonNull(mls);
+    }
+
+    /** Maximum serialized protocol bytes per ordinary message. */
+    public static int maxMessageBytes() {
+        return ChatTransport.MAX_MESSAGE_BYTES;
+    }
+
+    /** Maximum serialized protocol bytes per directed v3 message. */
+    public static int maxRelayMessageBytes() {
+        return ChatTransport.MAX_RELAY_MESSAGE_BYTES;
     }
 
     public static void initialize(Krypt04McgApi api) {
