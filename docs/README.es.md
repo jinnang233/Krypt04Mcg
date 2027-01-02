@@ -51,7 +51,7 @@ Krypt04Mcg v2 es un mod del lado del cliente que transporta mensajes OpenPGP fir
 ## Primeros pasos
 
 1. Instala en ambos clientes un JAR v2 adecuado para la versión de Minecraft y el cargador de mods.
-2. Selecciona perfiles OpenPGP idénticos. Exporta los certificados con `/k04m key export` o compártelos dentro del juego en un servidor con relay compatible.
+2. Selecciona tu perfil OpenPGP local. Ambos clientes pueden usar perfiles diferentes si admiten la interoperabilidad entre perfiles. Exporta los certificados con `/k04m key export` o compártelos dentro del juego en un servidor con relay compatible.
 3. Verifica las huellas completas de los certificados mediante un canal de confianza independiente y fija mutuamente los certificados (pinning).
 4. Envía mensajes directos con `/k04m msg <MinecraftName> <message>` o abre el panel de chat con **K**.
 5. Para grupos MLS, utiliza las invitaciones del juego con un relay compatible o intercambia manualmente los archivos de membresía.
@@ -63,7 +63,7 @@ Consulta la [guía de usuario y desarrollo (inglés)](USER_GUIDE.md) para conoce
 - El chat directo OpenPGP **no ofrece secreto hacia adelante (forward secrecy)**. Si se compromete una clave privada de largo plazo, pueden quedar expuestos mensajes registrados anteriormente.
 - Los servidores y jugadores pueden observar fragmentos cifrados, el remitente en el juego, sus tamaños y su temporización. La clave de ofuscación predeterminada es pública; ocultar un fragmento no equivale a autenticarlo.
 - Enviar al relay no constituye una prueba de entrega. El estado de grupo MLS es temporal y se borra al desconectarse o reiniciar. Los grupos manuales admiten hasta ocho hojas MLS.
-- Los comandos de chat integrados aceptan hasta 4096 bytes UTF-8; el límite de transporte es de 12 KiB, incluida la envoltura externa.
+- Los comandos de chat integrados aceptan hasta 4096 bytes UTF-8; la firma local y el KEM del destinatario pueden reducir el espacio disponible para mensajes directos. El límite de transporte es de 12 KiB, incluida la envoltura externa.
 - v2 no es compatible con clientes 0.x. Crea una identidad nueva y verifica de nuevo los contactos al actualizar.
 
 ## Compilar desde el código fuente

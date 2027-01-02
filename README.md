@@ -51,7 +51,7 @@ Krypt04Mcg v2 is a client-side mod that carries signed OpenPGP messages and Mess
 ## Getting started
 
 1. Install a matching v2 JAR for your Minecraft version and loader on both clients.
-2. Select matching OpenPGP profiles. Export certificates with `/k04m key export` or share them in-game on a compatible relay server.
+2. Choose your local OpenPGP profile. The two clients may use different profiles if both support mixed-profile interoperability. Export certificates with `/k04m key export` or share them in-game on a compatible relay server.
 3. Verify full certificate fingerprints through an independently trusted channel and pin each other's certificates.
 4. Send direct messages with `/k04m msg <MinecraftName> <message>` or open the chat panel with **K**.
 5. For MLS groups, use the in-game invitation workflow with a compatible relay, or manually exchange membership files.
@@ -63,7 +63,7 @@ See the [user and developer guide (English)](docs/USER_GUIDE.md) for exact certi
 - Direct OpenPGP chat does **not** have forward secrecy. Compromise of a long-term private key can expose previously recorded messages.
 - Servers and players may observe ciphertext fragments, in-game sender, sizes and timing. The default obfuscation key is public; hiding a fragment is not authentication.
 - Relay submission is not proof of delivery. MLS group state is transient and is cleared on disconnect or restart. Manual groups support up to eight MLS leaves.
-- Built-in chat commands accept up to 4,096 UTF-8 bytes; the transport limit is 12 KiB including the outer envelope.
+- Built-in chat commands accept up to 4,096 UTF-8 bytes; the local signature and recipient KEM can reduce the space available for direct messages. The transport limit is 12 KiB including the outer envelope.
 - v2 is incompatible with 0.x clients; create a fresh identity and verify contacts again when upgrading.
 
 ## Build from source

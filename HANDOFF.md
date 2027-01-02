@@ -62,7 +62,7 @@ Cloth Config validates the two protocol selections and decodes the transport key
 
 ## Relay certificate sharing
 
-Fabric and NeoForge register `PublicKeyPayload` on `krypt04mcg:public_key` using the relay's existing version-1 outer codec. `KeyShares` reuses v2 fragment framing with a separate certificate reassembler. The explicit share command sends the public certificate to one player. The accept command requires the full fingerprint and an explicit `replace` suffix for an existing pin. Offers expire after two minutes and are cleared on disconnect or config save. Certificate policy still requires matching OpenPGP profiles. The server plugin source is unchanged.
+Fabric and NeoForge register `PublicKeyPayload` on `krypt04mcg:public_key` using the relay's existing version-1 outer codec. `KeyShares` reuses v2 fragment framing with a separate certificate reassembler. The explicit share command sends the public certificate to one player. The accept command requires the full fingerprint and an explicit `replace` suffix for an existing pin. Offers expire after two minutes and are cleared on disconnect or config save. Peer profiles are derived from pinned certificates independently of the local key profile. The server plugin source is unchanged.
 
 The core suite passes 56 tests, including an in-memory relay flow with real OpenPGP certificates, wrong fingerprint rejection, explicit replacement, expiry and clearing pending offers. Use the Tests workflow for loader builds. On a live relay server, test between Fabric and NeoForge clients in both directions and confirm that copying the fingerprint and suggesting the accept command work in chat.
 

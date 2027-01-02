@@ -33,7 +33,7 @@
   "text.krypt04mcg.chat.invite_operator": "Only the creator of an invitation-based group can invite players.",
   "text.krypt04mcg.chat.invite_already_group": "Leave your current MLS group first.",
   "text.krypt04mcg.chat.invite_expired": "No valid invitation from %s.",
-  "text.krypt04mcg.chat.invite_contact": "No certificate for %s in the current OpenPGP profile. Verify its fingerprint and use /k04m key import.",
+  "text.krypt04mcg.chat.invite_contact": "No certificate for %s. Verify its fingerprint and use /k04m key import.",
   "text.krypt04mcg.chat.invite_sent": "Queued an MLS invitation for %s.",
   "text.krypt04mcg.chat.invite_received": "MLS invitation from %s.",
   "text.krypt04mcg.chat.invite_accepted": "Accepted the invitation from %s.",
@@ -63,6 +63,6 @@
   "text.autoconfig.krypt04mcg-v2.option.showSentPlaintext": "Show Sent Plaintext",
   "text.autoconfig.krypt04mcg-v2.title": "Krypt04Mcg",
   "text.autoconfig.krypt04mcg-v2.option.obfuscationKey": "Obfuscation key (64 hex digits, blank for public default)",
-  "text.autoconfig.krypt04mcg-v2.option.openPgpAlgorithm": "OpenPGP Algorithm",
+  "text.autoconfig.krypt04mcg-v2.option.openPgpAlgorithm": "Local OpenPGP Key Profile",
   "text.autoconfig.krypt04mcg-v2.option.mlsAlgorithm": "MLS Cipher Suite"
 }

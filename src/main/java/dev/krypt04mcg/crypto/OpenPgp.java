@@ -15,7 +15,6 @@ import org.bouncycastle.bcpg.SymmetricKeyAlgorithmTags;
 import org.bouncycastle.openpgp.PGPException;
 import org.bouncycastle.openpgp.api.KeyPairGeneratorCallback;
 import org.bouncycastle.openpgp.api.MessageEncryptionMechanism;
-import org.bouncycastle.openpgp.api.OpenPGPCertificate;
 import org.bouncycastle.openpgp.api.OpenPGPEncryptionNegotiator;
 import org.bouncycastle.openpgp.api.OpenPGPKey;
 import org.bouncycastle.openpgp.api.OpenPGPMessageGenerator;
@@ -203,24 +202,24 @@ public final class OpenPgp {
     }
 
     public String sharedFingerprint(byte[] certificate) throws Exception {
-        return keys.sharedFingerprint(certificate, currentAlgorithm());
+        return keys.sharedFingerprint(certificate);
     }
 
     public boolean importSharedContact(String player, String expectedFingerprint, byte[] certificate,
                                        boolean replace) throws Exception {
-        return keys.importSharedContact(player, expectedFingerprint, certificate, currentAlgorithm(), replace);
+        return keys.importSharedContact(player, expectedFingerprint, certificate, replace);
     }
 
     public void importContact(String player, String expectedFingerprint) throws Exception {
-        keys.importContact(player, expectedFingerprint, currentAlgorithm());
+        keys.importContact(player, expectedFingerprint);
     }
 
     public boolean hasContact(String player) {
-        return keys.hasContact(player, currentAlgorithm());
+        return keys.hasContact(player);
     }
 
     public List<String> contacts() throws IOException {
-        return keys.contacts(currentAlgorithm());
+        return keys.contacts();
     }
 
     public byte[] encrypt(String recipient, String text) throws Exception {
@@ -239,7 +238,8 @@ public final class OpenPgp {
     }
 
     private byte[] encryptMessage(String recipient, byte[] message, Algorithm current, int limit) throws Exception {
-        OpenPGPCertificate certificate = keys.readContact(recipient, current);
+        var contact = keys.readContact(recipient);
+        var certificate = contact.certificate();
         Date validAt = keys.keyValidityTime();
         var buffer = new ByteArrayOutputStream();
         var generator = pgp.signAndOrEncryptMessage()
@@ -252,7 +252,7 @@ public final class OpenPgp {
                     }
                 })
                 .setEncryptionKeySelector((cert, policy) -> cert.getEncryptionKeys(validAt).stream()
-                        .filter(key -> key.getVersion() == 6 && key.getAlgorithm() == current.encryptionTag()).toList())
+                        .filter(key -> key.getVersion() == 6 && key.getAlgorithm() == contact.profile().encryptionTag()).toList())
                 .addEncryptionCertificate(certificate)
                 .setSigningKeySelector((cert, policy) -> cert.getSigningKeys(validAt).stream()
                         .filter(key -> key.getVersion() == 6 && key.getAlgorithm() == current.signingTag()).toList())
@@ -284,11 +284,12 @@ public final class OpenPgp {
 
     private <T> T decryptMessage(String sender, byte[] ciphertext, int limit, Plaintext<T> decode) throws Exception {
         Algorithm current = currentAlgorithm();
-        if (!keys.hasContact(sender, current)) return null;
+        if (!keys.hasContact(sender)) return null;
         var key = keys.localKey(false, current);
         if (key == null || !hasHybridEnvelope(ciphertext, current.encryptionTag())) return null;
 
-        var certificate = keys.readContact(sender, current);
+        var contact = keys.readContact(sender);
+        var certificate = contact.certificate();
         var now = clock.instant();
         var notBefore = now.minus(SIGNATURE_AGE);
         var notAfter = now.plus(CLOCK_SKEW);
@@ -316,9 +317,9 @@ public final class OpenPgp {
         for (var signature : result.getSignatures()) {
             Date creationTime = signature.getSignature().getCreationTime();
             if (!signature.isTestedCorrect() || signature.getIssuer().getVersion() != 6
-                    || signature.getIssuer().getAlgorithm() != current.signingTag()
+                    || signature.getIssuer().getAlgorithm() != contact.profile().signingTag()
                     || signature.getSignature().getVersion() != 6
-                    || signature.getSignature().getKeyAlgorithm() != current.signingTag()
+                    || signature.getSignature().getKeyAlgorithm() != contact.profile().signingTag()
                     || !Arrays.equals(certificate.getFingerprint(), signature.getIssuerCertificate().getFingerprint())
                     || creationTime == null
                     || creationTime.toInstant().isBefore(notBefore)

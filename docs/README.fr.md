@@ -51,7 +51,7 @@ Krypt04Mcg v2 est un mod côté client qui transporte des messages OpenPGP sign�
 ## Prise en main
 
 1. Installez sur les deux clients un JAR v2 adapté à la version de Minecraft et au chargeur de mods.
-2. Sélectionnez des profils OpenPGP identiques. Exportez les certificats avec `/k04m key export` ou partagez-les en jeu sur un serveur doté d'un relais compatible.
+2. Sélectionnez votre profil OpenPGP local. Les deux clients peuvent utiliser des profils différents s'ils prennent en charge l'interopérabilité entre profils. Exportez les certificats avec `/k04m key export` ou partagez-les en jeu sur un serveur doté d'un relais compatible.
 3. Vérifiez les empreintes complètes via un canal indépendant de confiance et épinglez mutuellement vos certificats.
 4. Envoyez des messages directs avec `/k04m msg <MinecraftName> <message>` ou ouvrez le panneau de chat avec **K**.
 5. Pour les groupes MLS, utilisez les invitations en jeu avec un relais compatible ou échangez manuellement les fichiers d'adhésion.
@@ -63,7 +63,7 @@ Consultez le [guide utilisateur et développeur (anglais)](USER_GUIDE.md) pour l
 - Le chat direct OpenPGP n'offre **pas de confidentialité persistante (forward secrecy)**. La compromission d'une clé privée à long terme peut exposer les messages précédemment enregistrés.
 - Les serveurs et joueurs peuvent observer les fragments chiffrés, l'expéditeur en jeu, leurs tailles et leur chronologie. La clé d'obfuscation par défaut est publique ; masquer un fragment ne l'authentifie pas.
 - La soumission au relais n'est pas une preuve de livraison. L'état de groupe MLS est temporaire et effacé à la déconnexion ou au redémarrage. Les groupes manuels acceptent jusqu'à huit feuilles MLS.
-- Les commandes de chat intégrées acceptent jusqu'à 4 096 octets UTF-8 ; la limite du transport est de 12 KiB, enveloppe externe comprise.
+- Les commandes de chat intégrées acceptent jusqu'à 4 096 octets UTF-8 ; la signature locale et le KEM du destinataire peuvent réduire l'espace disponible pour les messages directs. La limite du transport est de 12 KiB, enveloppe externe comprise.
 - v2 est incompatible avec les clients 0.x. Créez une nouvelle identité et vérifiez à nouveau vos contacts lors de la mise à niveau.
 
 ## Compiler depuis les sources

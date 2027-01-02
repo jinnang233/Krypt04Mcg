@@ -51,7 +51,7 @@ Krypt04Mcg v2 ist eine clientseitige Mod, die signierte OpenPGP-Nachrichten und 
 ## Erste Schritte
 
 1. Installiere auf beiden Clients eine v2-JAR passend zu Minecraft-Version und Mod-Loader.
-2. Wähle übereinstimmende OpenPGP-Profile. Exportiere Zertifikate mit `/k04m key export` oder teile sie auf einem kompatiblen Relay-Server im Spiel.
+2. Wähle dein lokales OpenPGP-Profil. Beide Clients dürfen unterschiedliche Profile verwenden, wenn sie die profilübergreifende Interoperabilität unterstützen. Exportiere Zertifikate mit `/k04m key export` oder teile sie auf einem kompatiblen Relay-Server im Spiel.
 3. Überprüfe die vollständigen Zertifikatsfingerabdrücke über einen unabhängig vertrauenswürdigen Kanal und hinterlege gegenseitig die Zertifikate als vertrauenswürdig (Pinning).
 4. Sende Direktnachrichten mit `/k04m msg <MinecraftName> <message>` oder öffne das Chatfenster mit **K**.
 5. Nutze für MLS-Gruppen Einladungen im Spiel über ein kompatibles Relay oder tausche Mitgliedschaftsdateien manuell aus.
@@ -63,7 +63,7 @@ Die genauen Schritte für Zertifikate, Gruppen, Konfiguration und Provider API s
 - Der OpenPGP-Direktchat bietet **keine Forward Secrecy**. Die Kompromittierung eines langfristigen privaten Schlüssels kann zuvor aufgezeichnete Nachrichten offenlegen.
 - Server und Spieler können möglicherweise Chiffretextfragmente, Absender im Spiel, Größen und Zeitpunkte beobachten. Der standardmäßige Obfuskationsschlüssel ist öffentlich; das Ausblenden eines Fragments ist keine Authentifizierung.
 - Die Übergabe an das Relay ist kein Zustellnachweis. Der MLS-Gruppenzustand ist flüchtig und wird bei Trennung oder Neustart gelöscht. Manuelle Gruppen unterstützen bis zu acht MLS-Blätter.
-- Integrierte Chatbefehle akzeptieren bis zu 4.096 UTF-8-Bytes; das Transportlimit beträgt 12 KiB einschließlich der äußeren Hülle.
+- Integrierte Chatbefehle akzeptieren bis zu 4.096 UTF-8-Bytes; die lokale Signatur und der KEM des Empfängers können den verfügbaren Platz für Direktnachrichten verringern. Das Transportlimit beträgt 12 KiB einschließlich der äußeren Hülle.
 - v2 ist inkompatibel mit 0.x-Clients. Erstelle beim Upgrade eine neue Identität und verifiziere deine Kontakte erneut.
 
 ## Aus Quellcode bauen

@@ -20,13 +20,15 @@ import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.util.Date;
 import java.util.HexFormat;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 
 /** Owns local OpenPGP keys and the certificates pinned to Minecraft contacts. */
 final class OpenPgpKeys {
     private final Path root;
-    private final Path contacts;
+    private final Path pinned;
+    private final List<Path> legacyDirs;
     private final SensitiveFileStore sensitive;
     private final String owner;
     private final BcOpenPGPApi pgp;
@@ -39,9 +41,14 @@ final class OpenPgpKeys {
         this.owner = owner;
         this.pgp = pgp;
         this.clock = clock;
-        contacts = root.resolve("contacts");
+        Path contacts = root.resolve("contacts");
+        pinned = contacts.resolve("pinned");
+        legacyDirs = java.util.Arrays.stream(Algorithm.values())
+                .map(profile -> profile == Algorithm.DEFAULT ? contacts
+                        : contacts.resolve(profile.name().toLowerCase(Locale.ROOT))).toList();
         SecureFiles.createPrivateDirectories(root);
         SecureFiles.createPrivateDirectories(contacts);
+        SecureFiles.createPrivateDirectories(pinned);
         sensitive = new SensitiveFileStore(root);
     }
 
@@ -56,48 +63,56 @@ final class OpenPgpKeys {
         return localKey(true, current).toCertificate().getEncoded();
     }
 
-    String sharedFingerprint(byte[] bytes, Algorithm current) throws Exception {
-        return fingerprint(readSharedCertificate(bytes, current));
+    String sharedFingerprint(byte[] bytes) throws Exception {
+        return fingerprint(readSharedCertificate(bytes).certificate());
     }
 
     boolean importSharedContact(String player, String expectedFingerprint, byte[] bytes,
-                                Algorithm current, boolean replace) throws Exception {
-        return pinContact(player, expectedFingerprint, readSharedCertificate(bytes, current), current, replace);
+                                boolean replace) throws Exception {
+        return pinContact(player, expectedFingerprint, readSharedCertificate(bytes).certificate(), replace);
     }
 
-    void importContact(String player, String expectedFingerprint, Algorithm current) throws Exception {
-        var certificate = readCertificate(root.resolve("contact.asc"), current);
-        pinContact(player, expectedFingerprint, certificate, current, true);
+    void importContact(String player, String expectedFingerprint) throws Exception {
+        var certificate = readCertificate(root.resolve("contact.asc"));
+        pinContact(player, expectedFingerprint, certificate.certificate(), true);
     }
 
     private boolean pinContact(String player, String expectedFingerprint, OpenPGPCertificate certificate,
-                               Algorithm current, boolean replace) throws Exception {
+                               boolean replace) throws Exception {
         if (!fingerprint(certificate).equalsIgnoreCase(expectedFingerprint)) {
             throw new IOException("OpenPGP certificate fingerprint does not match");
         }
-        Path target = contactPath(player, current);
+        Path target = pinned.resolve(fileName(player));
         byte[] armored = certificate.toAsciiArmoredString().getBytes(StandardCharsets.US_ASCII);
         if (armored.length > OpenPgp.MAX_CERTIFICATE_BYTES) throw new IOException("OpenPGP certificate is too large");
-        Path lockFile = contacts.resolve(".import.lock");
+        Path lockFile = pinned.getParent().resolve(".import.lock");
         // Keep the existence check and write together across clients sharing the account directory.
         synchronized (OpenPgpKeys.class) {
             SecureFiles.rejectLinks(lockFile);
             try (var channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                     LinkOption.NOFOLLOW_LINKS);
                  var lock = channel.lock()) {
-                if (!replace && !Files.notExists(target, LinkOption.NOFOLLOW_LINKS)) return false;
+                if (!replace && hasContact(player)) return false;
                 SecureFiles.atomicWrite(target, armored);
                 return true;
             }
         }
     }
 
-    boolean hasContact(String player, Algorithm current) {
-        return Files.isRegularFile(contactPath(player, current), LinkOption.NOFOLLOW_LINKS);
+    boolean hasContact(String player) {
+        String name = fileName(player);
+        return !Files.notExists(pinned.resolve(name), LinkOption.NOFOLLOW_LINKS)
+                || legacyDirs.stream().anyMatch(dir -> !Files.notExists(dir.resolve(name), LinkOption.NOFOLLOW_LINKS));
     }
 
-    List<String> contacts(Algorithm current) throws IOException {
-        Path dir = contactsDir(current);
+    List<String> contacts() throws IOException {
+        var names = new LinkedHashSet<String>();
+        names.addAll(namesIn(pinned));
+        for (Path dir : legacyDirs) names.addAll(namesIn(dir));
+        return List.copyOf(names);
+    }
+
+    private List<String> namesIn(Path dir) throws IOException {
         if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) return List.of();
         try (var files = Files.list(dir)) {
             return files.map(path -> path.getFileName().toString())
@@ -106,8 +121,23 @@ final class OpenPgpKeys {
         }
     }
 
-    OpenPGPCertificate readContact(String player, Algorithm current) throws Exception {
-        return readCertificate(contactPath(player, current), current);
+    record Contact(OpenPGPCertificate certificate, Algorithm profile) {}
+
+    Contact readContact(String player) throws Exception {
+        String name = fileName(player);
+        Path target = pinned.resolve(name);
+        if (!Files.notExists(target, LinkOption.NOFOLLOW_LINKS)) return readCertificate(target);
+
+        // Never choose between old pins based on the local secret key or directory order.
+        Path legacy = null;
+        for (Path dir : legacyDirs) {
+            Path candidate = dir.resolve(name);
+            if (Files.notExists(candidate, LinkOption.NOFOLLOW_LINKS)) continue;
+            if (legacy != null) throw new IOException("Multiple legacy pins for " + player + ". Verify and re-import.");
+            legacy = candidate;
+        }
+        if (legacy == null) throw new IOException("Missing certificate for " + player);
+        return readCertificate(legacy);
     }
 
     OpenPGPKey localKey(boolean create, Algorithm current) throws Exception {
@@ -116,7 +146,7 @@ final class OpenPgpKeys {
         if (Files.exists(secret, LinkOption.NOFOLLOW_LINKS)) {
             SecureFiles.rejectLinks(secret);
             var loaded = pgp.readKeyOrCertificate().parseKey(sensitive.readString(secret));
-            requireHybrid(loaded, current, keyValidityTime());
+            if (!matches(loaded, current, keyValidityTime())) throw new IOException("Unexpected local OpenPGP profile");
             local = loaded;
             localAlgorithm = current;
             return loaded;
@@ -129,48 +159,47 @@ final class OpenPgpKeys {
         return generated;
     }
 
-    private OpenPGPCertificate readCertificate(Path path, Algorithm current) throws Exception {
+    private Contact readCertificate(Path path) throws Exception {
         SecureFiles.rejectLinks(path);
         try (var input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
-            return parseCertificate(input.readNBytes(OpenPgp.MAX_CERTIFICATE_BYTES + 1), current);
+            return parseCertificate(input.readNBytes(OpenPgp.MAX_CERTIFICATE_BYTES + 1));
         }
     }
 
-    private OpenPGPCertificate readSharedCertificate(byte[] bytes, Algorithm current) throws Exception {
+    private Contact readSharedCertificate(byte[] bytes) throws Exception {
         var packets = BCPGInputStream.wrap(new ByteArrayInputStream(bytes));
         if (packets.nextPacketTag() != PacketTags.PUBLIC_KEY) {
             throw new IOException("Expected a binary OpenPGP public certificate");
         }
-        return parseCertificate(bytes, current);
+        return parseCertificate(bytes);
     }
 
-    private OpenPGPCertificate parseCertificate(byte[] bytes, Algorithm current) throws Exception {
+    private Contact parseCertificate(byte[] bytes) throws Exception {
         if (bytes.length > OpenPgp.MAX_CERTIFICATE_BYTES) throw new IOException("OpenPGP certificate is too large");
         var certificate = pgp.readKeyOrCertificate().parseCertificate(bytes);
-        requireHybrid(certificate, current, keyValidityTime());
-        return certificate;
+        Date now = keyValidityTime();
+        for (Algorithm profile : Algorithm.values()) {
+            if (matches(certificate, profile, now)) return new Contact(certificate, profile);
+        }
+        throw new IOException("Unsupported OpenPGP v6 certificate");
     }
 
     Date keyValidityTime() {
         return Date.from(clock.instant().plus(OpenPgp.CLOCK_SKEW));
     }
 
-    private static void requireHybrid(OpenPGPCertificate certificate, Algorithm current, Date now) throws IOException {
+    private static boolean matches(OpenPGPCertificate certificate, Algorithm profile, Date now) {
         var primary = certificate.getPrimaryKey();
-        if (primary.getVersion() != 6 || primary.getAlgorithm() != current.signingTag()
-                || certificate.getSigningKeys(now).stream().noneMatch(key -> key.getVersion() == 6 && key.getAlgorithm() == current.signingTag())
-                || certificate.getEncryptionKeys(now).stream().noneMatch(key -> key.getVersion() == 6 && key.getAlgorithm() == current.encryptionTag())) {
-            throw new IOException("Expected a v6 RFC 9980 hybrid certificate (" + current + ")");
-        }
+        return primary.getVersion() == 6 && primary.getAlgorithm() == profile.signingTag()
+                && certificate.getSigningKeys(now).stream().anyMatch(key ->
+                        key.getVersion() == 6 && key.getAlgorithm() == profile.signingTag())
+                && certificate.getEncryptionKeys(now).stream().anyMatch(key ->
+                        key.getVersion() == 6 && key.getAlgorithm() == profile.encryptionTag());
     }
 
-    private Path contactsDir(Algorithm current) {
-        return current == Algorithm.DEFAULT ? contacts : contacts.resolve(current.name().toLowerCase(Locale.ROOT));
-    }
-
-    private Path contactPath(String player, Algorithm current) {
+    private static String fileName(String player) {
         if (!player.matches("[A-Za-z0-9_]{1,16}")) throw new IllegalArgumentException("Expected a Minecraft player name");
-        return contactsDir(current).resolve(player.toLowerCase(Locale.ROOT) + ".asc");
+        return player.toLowerCase(Locale.ROOT) + ".asc";
     }
 
     private static String fingerprint(OpenPGPCertificate certificate) {
