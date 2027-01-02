@@ -3,6 +3,16 @@
 > [!WARNING]
 > Krypt04Mcg v2(v1.0.0) is **NOT** completed.
 
+> [!WARNING]
+> This codebase was **generated with AI assistance**. Before using it in any real-world environment, carefully review the implementation, especially its cryptography, key storage, networking behavior, and dependency configuration.
+>
+> Whenever possible, run this software in an **ISOLATED** environment, such as a virtual machine, **to reduce the security risks associated with build artifacts, including the possibility that they were compromised by malware on the maintainer's computer.**
+>
+> If you discover any security issues in the code or any copyright or licensing concerns, please report them through the project's [Issues](https://github.com/jinnang233/Krypt04Mcg/issues). Thank you for your understanding.
+
+> [!WARNING]
+> Krypt04Mcg is **EXPERIMENTAL** software and has not undergone an independent security audit. Its protocol, implementation, and cryptographic design **may contain vulnerabilities or design flaws**. Do not rely on this mod to protect highly sensitive, important, or production-critical data. If you need mature, battle-tested end-to-end encrypted communication, consider using established tools such as Signal or SimpleX instead.
+
 Krypt04Mcg is an experimental Fabric and NeoForge client mod for Minecraft 26.1.2, 26.2, 26.3, and 26.4 with Java 25. It carries signed OpenPGP messages and MLS group messages in Minecraft player chat. Players need the v2 mod and a server that delivers ordinary player chat without rewriting or dropping the message body. The mod uses vanilla chat and hides echoes of fragments it recently sent. Incoming lines that match the complete transport fragment format are hidden before reassembly. Ordinary chat remains visible unless it exactly matches that format. Hiding a line does not authenticate the fragment. The server still receives the fragment lines.
 
 This release has not been independently audited. The server and players can observe ciphertext fragments, the in-game sender, their size, and their timing. The default obfuscation key is public. It hides protocol headers from casual inspection and supplies no evidence of who sent a message.
